@@ -1,0 +1,174 @@
+import AppKit
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private let store = DockStore()
+    private var dock: DockPanelController?
+    private var hotKeys: HotKeys?
+    private var statusItem: NSStatusItem?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        dock = DockPanelController(store: store)
+        hotKeys = HotKeys { [store] index in store.activate(index) }
+
+        let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        status.button?.image = NSImage(systemSymbolName: "dock.rectangle",
+                                       accessibilityDescription: "Moor")
+        let menu = NSMenu()
+        menu.delegate = self
+        status.menu = menu
+        statusItem = status
+    }
+
+    // MARK: Menu bar menu
+
+    /// Built each time it opens, so the ticks always match the current settings.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+
+        for (index, setup) in store.config.setups.enumerated() {
+            let item = add(setup.name, #selector(pickSetup(_:)), to: menu)
+            item.tag = index
+            item.state = index == store.config.activeIndex ? .on : .off
+            if index < 9 {
+                item.keyEquivalent = "\(index + 1)"
+                item.keyEquivalentModifierMask = [.control, .option]
+            }
+        }
+        menu.addItem(.separator())
+        add("New Setup…", #selector(newSetup), to: menu)
+        add("Rename “\(store.active.name)”…", #selector(renameSetup), to: menu)
+        if store.config.setups.count > 1 {
+            add("Delete “\(store.active.name)”…", #selector(deleteSetup), to: menu)
+        }
+
+        menu.addItem(.separator())
+        let addMenu = submenu("Add to Dock", in: menu)
+        add("App, File or Folder…", #selector(addFiles), to: addMenu)
+        add("Link…", #selector(addLink), to: addMenu)
+        addMenu.addItem(.separator())
+        for (title, kind) in [("Spacer", DockItem.Kind.spacer), ("Clock", .clock), ("Battery", .battery)] {
+            add(title, #selector(addWidget(_:)), to: addMenu).representedObject = kind.rawValue
+        }
+
+        let position = submenu("Position", in: menu)
+        for edge in DockEdge.allCases {
+            let item = add(edge.rawValue.capitalized, #selector(setEdge(_:)), to: position)
+            item.representedObject = edge.rawValue
+            item.state = edge == store.config.edge ? .on : .off
+        }
+        let sizes = submenu("Icon Size", in: menu)
+        for (title, size) in [("Small", 36), ("Medium", 48), ("Large", 64)] {
+            let item = add(title, #selector(setSize(_:)), to: sizes)
+            item.tag = size
+            item.state = Double(size) == store.config.iconSize ? .on : .off
+        }
+        add("Show Open Apps", #selector(toggleRunningApps), to: menu).state =
+            store.config.showRunningApps ? .on : .off
+        add("Hide Automatically", #selector(toggleAutoHide), to: menu).state =
+            store.config.autoHide ? .on : .off
+
+        menu.addItem(.separator())
+        add("Quit Moor", #selector(quit), to: menu)
+    }
+
+    @discardableResult
+    private func add(_ title: String, _ action: Selector, to menu: NSMenu) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.target = self
+        menu.addItem(item)
+        return item
+    }
+
+    private func submenu(_ title: String, in menu: NSMenu) -> NSMenu {
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        let child = NSMenu(title: title)
+        item.submenu = child
+        menu.addItem(item)
+        return child
+    }
+
+    // MARK: Actions
+
+    @objc private func pickSetup(_ sender: NSMenuItem) { store.activate(sender.tag) }
+
+    @objc private func newSetup() {
+        if let name = ask("Name the new setup", button: "Create") { store.addSetup(named: name) }
+    }
+
+    @objc private func renameSetup() {
+        if let name = ask("Rename this setup", value: store.active.name, button: "Rename") {
+            store.renameActive(to: name)
+        }
+    }
+
+    @objc private func deleteSetup() {
+        let alert = NSAlert()
+        alert.messageText = "Delete “\(store.active.name)”?"
+        alert.informativeText = "This removes the setup from Moor. Your apps and files are not touched."
+        alert.addButton(withTitle: "Delete").hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel")
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertFirstButtonReturn { store.deleteActive() }
+    }
+
+    @objc private func addFiles() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = true
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.prompt = "Add"
+        NSApp.activate(ignoringOtherApps: true)
+        if panel.runModal() == .OK { store.add(panel.urls.map(DockItem.from)) }
+    }
+
+    @objc private func addLink() {
+        guard var text = ask("Add a link", value: "https://", button: "Add") else { return }
+        if !text.contains("://") { text = "https://" + text }
+        guard let url = URL(string: text), url.host != nil else { return NSSound.beep() }
+        store.add([DockItem(kind: .link, target: url.absoluteString)])
+    }
+
+    @objc private func addWidget(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let kind = DockItem.Kind(rawValue: raw) else { return }
+        store.add([DockItem(kind: kind)])
+    }
+
+    @objc private func setEdge(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let edge = DockEdge(rawValue: raw) else { return }
+        store.update { $0.edge = edge }
+    }
+
+    @objc private func setSize(_ sender: NSMenuItem) {
+        store.update { $0.iconSize = Double(sender.tag) }
+    }
+
+    @objc private func toggleAutoHide() { store.update { $0.autoHide.toggle() } }
+
+    @objc private func toggleRunningApps() { store.update { $0.showRunningApps.toggle() } }
+
+    @objc private func quit() { NSApp.terminate(nil) }
+
+    private func ask(_ title: String, value: String = "", button: String) -> String? {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.addButton(withTitle: button)
+        alert.addButton(withTitle: "Cancel")
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.stringValue = value
+        alert.accessoryView = field
+        alert.window.initialFirstResponder = field
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return nil }
+        let text = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : text
+    }
+}
+
+let app = NSApplication.shared
+// Top-level code runs on the main thread. Kept global because NSApplication holds its delegate weakly.
+let delegate = MainActor.assumeIsolated { AppDelegate() }
+app.delegate = delegate
+app.setActivationPolicy(.accessory)
+app.run()
