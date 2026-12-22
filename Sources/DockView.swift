@@ -110,6 +110,9 @@ struct DockView: View {
         Divider()
         Button("Restart Moor") { AppControl.restart() }
         Button("Quit Moor") { NSApp.terminate(nil) }
+        Divider()
+        // Not a button, so it shows greyed out.
+        Text(Version.label)
     }
 
     /// Always there and thinner than the user's own dividers, which can be moved past anything but this.

@@ -113,6 +113,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         add("Restart Moor", #selector(restart), to: menu)
         add("Quit Moor", #selector(quit), to: menu)
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: Version.label, action: nil, keyEquivalent: ""))
     }
 
     @discardableResult
