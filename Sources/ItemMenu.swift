@@ -31,10 +31,19 @@ struct ItemMenu: View {
         Button(movesVertically ? "Move Up" : "Move Left") { store.move(item, by: -1) }
         Button(movesVertically ? "Move Down" : "Move Right") { store.move(item, by: 1) }
         Divider()
+        if item.kind != .divider && !isInFolder {
+            Button(movesVertically ? "Add Divider Above" : "Add Divider to the Left") {
+                store.addDivider(.before, item)
+            }
+            Button(movesVertically ? "Add Divider Below" : "Add Divider to the Right") {
+                store.addDivider(.after, item)
+            }
+            Divider()
+        }
         if item.kind == .folder {
             Button("Remove from Dock") { FolderPrompt.remove(item, from: store) }
         } else {
-            Button("Remove from Dock") { store.remove(item) }
+            Button(item.kind == .divider ? "Remove Divider" : "Remove from Dock") { store.remove(item) }
         }
         QuitButtons(store: store, item: item)
     }

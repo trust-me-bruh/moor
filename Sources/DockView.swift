@@ -35,7 +35,8 @@ struct DockView: View {
                 tile(item).contextMenu { ItemMenu(store: store, item: item) }
             }
             if !store.unpinnedApps.isEmpty {
-                divider
+                // A divider of the user's own at the end already marks where the open apps start.
+                if store.active.items.last?.kind != .divider { divider }
                 ForEach(store.unpinnedApps, id: \.self) { path in
                     let item = DockItem(kind: .file, target: path)
                     IconTile(item: item, size: size, isRunning: true) { store.open(item) }
@@ -90,6 +91,7 @@ struct DockView: View {
             store.update { $0.vertical = !$0.isVertical }
         }
         Button("New Folder…") { FolderPrompt.create(in: store) }
+        Button("Add Divider") { store.add([DockItem(kind: .divider)]) }
         Divider()
         Button("Restart Moor") { AppControl.restart() }
         Button("Quit Moor") { NSApp.terminate(nil) }
@@ -99,6 +101,8 @@ struct DockView: View {
         Color.primary.opacity(0.2)
             .frame(width: isVertical ? size * 0.7 : 1, height: isVertical ? 1 : size * 0.7)
             .padding(isVertical ? .vertical : .horizontal, 6)
+            // As wide as the icons, so a thin line is still easy to right-click.
+            .frame(width: isVertical ? size : nil, height: isVertical ? nil : size)
             .contentShape(Rectangle())
     }
 
@@ -109,8 +113,11 @@ struct DockView: View {
             IconTile(item: item, size: size, isRunning: store.isRunning(item)) { store.open(item) }
         case .folder:
             FolderTile(store: store, folders: folders, folder: item, size: size)
-        case .spacer:
+        case .divider:
             divider
+                .help("Divider")
+                .accessibilityElement()
+                .accessibilityLabel("Divider")
         case .clock:
             ClockTile(size: size)
         case .battery:

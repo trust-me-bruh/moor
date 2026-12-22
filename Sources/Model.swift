@@ -3,7 +3,11 @@ import Combine
 
 /// One thing in the dock.
 struct DockItem: Codable, Identifiable, Equatable {
-    enum Kind: String, Codable { case file, link, folder, spacer, clock, battery }
+    enum Kind: String, Codable {
+        case file, link, folder, clock, battery
+        /// Saved under its first name, so settings from earlier versions still load.
+        case divider = "spacer"
+    }
 
     var id = UUID()
     var kind: Kind
@@ -18,14 +22,14 @@ struct DockItem: Codable, Identifiable, Equatable {
         case .file: return FileManager.default.displayName(atPath: target ?? "")
         case .link: return URL(string: target ?? "")?.host ?? target ?? "Link"
         case .folder: return title ?? "Folder"
-        case .spacer: return "Spacer"
+        case .divider: return "Divider"
         case .clock: return "Clock"
         case .battery: return "Battery"
         }
     }
 
     var isApp: Bool { kind == .file && (target ?? "").hasSuffix(".app") }
-    /// Widgets, spacers and other folders stay on the dock itself.
+    /// Widgets, dividers and other folders stay on the dock itself.
     var canGoInFolder: Bool { kind == .file || kind == .link }
 
     static func from(_ url: URL) -> DockItem {
@@ -34,6 +38,8 @@ struct DockItem: Codable, Identifiable, Equatable {
             : DockItem(kind: .link, target: url.absoluteString)
     }
 }
+
+enum DividerSide { case before, after }
 
 /// A named set of items, such as Work or Personal.
 struct Setup: Codable, Identifiable, Equatable {
@@ -99,7 +105,7 @@ struct DockConfig: Codable, Equatable {
             ids.compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }
                 .map(DockItem.from)
         }
-        let widgets = [DockItem(kind: .spacer), DockItem(kind: .clock), DockItem(kind: .battery)]
+        let widgets = [DockItem(kind: .divider), DockItem(kind: .clock), DockItem(kind: .battery)]
         return DockConfig(setups: [
             Setup(name: "Work",
                   items: apps(["com.apple.finder", "com.apple.Safari", "com.apple.mail",
@@ -189,6 +195,14 @@ final class DockStore: ObservableObject {
 
     func add(_ items: [DockItem]) {
         update { $0.setups[$0.activeIndex].items += items }
+    }
+
+    /// Puts a divider on the dock right before or after an item that is on the dock itself.
+    func addDivider(_ side: DividerSide, _ item: DockItem) {
+        updateActive { setup in
+            guard let index = setup.items.firstIndex(where: { $0.id == item.id }) else { return }
+            setup.items.insert(DockItem(kind: .divider), at: side == .before ? index : index + 1)
+        }
     }
 
     func remove(_ item: DockItem) {
