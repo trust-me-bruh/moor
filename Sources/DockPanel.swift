@@ -1,4 +1,5 @@
 import AppKit
+import ColorSync
 import Combine
 import SwiftUI
 
@@ -18,6 +19,8 @@ final class DockPanelController {
     private var hideTimer: Timer?
     private var isHidden = false
     private var lastInside = Date()
+    /// From the window's origin to the pointer, while the dock is being dragged.
+    private var dragOffset: CGSize?
 
     private let margin: CGFloat = 8
 
@@ -35,6 +38,9 @@ final class DockPanelController {
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.contentView = host
+
+        host.rootView.onDrag = { [weak self] start in self?.drag(from: start) }
+        host.rootView.onDragEnd = { [weak self] in self?.endDrag() }
 
         // @Published sends before the value changes, so lay out on the next pass.
         subscription = store.$config.combineLatest(store.$runningApps)
@@ -61,8 +67,7 @@ final class DockPanelController {
     }
 
     private func layout(animated: Bool) {
-        // The first screen is the one with the menu bar.
-        guard let screen = NSScreen.screens.first else { return }
+        guard !isDragging, let screen = dockScreen else { return }
         host.layoutSubtreeIfNeeded()
         let frame = isHidden
             ? hiddenFrame(size: host.fittingSize, on: screen)
@@ -83,6 +88,13 @@ final class DockPanelController {
     /// `visibleFrame` leaves out Apple's Dock and the menu bar, so the two docks do not overlap.
     private func shownFrame(size: CGSize, on screen: NSScreen) -> NSRect {
         let area = screen.visibleFrame
+        if let position = store.config.position {
+            let x = area.minX + area.width * position.x - size.width / 2
+            let y = area.minY + area.height * position.y - size.height / 2
+            return NSRect(x: max(area.minX, min(x, area.maxX - size.width)),
+                          y: max(area.minY, min(y, area.maxY - size.height)),
+                          width: size.width, height: size.height)
+        }
         let origin: NSPoint
         switch store.config.edge {
         case .bottom: origin = NSPoint(x: area.midX - size.width / 2, y: area.minY + margin)
@@ -93,13 +105,57 @@ final class DockPanelController {
     }
 
     /// Slides a little toward the edge and fades, so it never crosses onto a neighbouring screen.
+    /// Away from an edge it only fades.
     private func hiddenFrame(size: CGSize, on screen: NSScreen) -> NSRect {
         let frame = shownFrame(size: size, on: screen)
+        guard store.config.position == nil else { return frame }
         switch store.config.edge {
         case .bottom: return frame.offsetBy(dx: 0, dy: -margin)
         case .left: return frame.offsetBy(dx: -margin, dy: 0)
         case .right: return frame.offsetBy(dx: margin, dy: 0)
         }
+    }
+
+    /// The display the dock was dragged to, or the one with the menu bar if that is not connected.
+    private var dockScreen: NSScreen? {
+        if let display = store.config.position?.display,
+           let screen = NSScreen.screens.first(where: { $0.displayUUID == display }) {
+            return screen
+        }
+        return NSScreen.screens.first
+    }
+
+    // MARK: Dragging
+
+    /// Also checks the button, so a drag that ends without a mouse-up event cannot freeze the dock.
+    private var isDragging: Bool { dragOffset != nil && NSEvent.pressedMouseButtons & 1 == 1 }
+
+    /// Follows the pointer in screen coordinates, because the window moves under the gesture.
+    private func drag(from start: CGPoint) {
+        let mouse = NSEvent.mouseLocation
+        let offset = CGSize(width: start.x, height: panel.frame.height - start.y)
+        dragOffset = offset
+        panel.setFrameOrigin(NSPoint(x: mouse.x - offset.width, y: mouse.y - offset.height))
+    }
+
+    private func endDrag() {
+        guard dragOffset != nil else { return }
+        dragOffset = nil
+        lastInside = Date()
+        let mouse = NSEvent.mouseLocation
+        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) })
+                ?? panel.screen ?? NSScreen.screens.first else { return }
+        let area = screen.visibleFrame
+        let frame = panel.frame
+        let x = max(area.minX, min(frame.minX, area.maxX - frame.width)) + frame.width / 2
+        let y = max(area.minY, min(frame.minY, area.maxY - frame.height)) + frame.height / 2
+        store.update {
+            $0.position = DockPosition(display: screen.displayUUID,
+                                       x: (x - area.minX) / area.width,
+                                       y: (y - area.minY) / area.height)
+        }
+        // Covers a drop that saves the same position, such as one pushed past a corner again.
+        layout(animated: true)
     }
 
     // MARK: Auto-hide
@@ -117,7 +173,7 @@ final class DockPanelController {
     }
 
     private func checkMouse() {
-        guard store.config.autoHide, let screen = NSScreen.screens.first else { return }
+        guard store.config.autoHide, !isDragging, let screen = dockScreen else { return }
         let mouse = NSEvent.mouseLocation
         let shown = shownFrame(size: panel.frame.size, on: screen)
         if isHidden {
@@ -133,8 +189,9 @@ final class DockPanelController {
         }
     }
 
-    /// A thin strip along the chosen edge, as long as the dock.
+    /// A thin strip along the chosen edge, as long as the dock. Away from an edge, the dock's own area.
     private func revealZone(for shown: NSRect, on screen: NSScreen) -> NSRect {
+        guard store.config.position == nil else { return shown }
         let area = screen.visibleFrame
         switch store.config.edge {
         case .bottom: return NSRect(x: shown.minX, y: area.minY - 2, width: shown.width, height: 6)
@@ -147,5 +204,13 @@ final class DockPanelController {
         isHidden = hidden
         panel.ignoresMouseEvents = hidden
         layout(animated: true)
+    }
+}
+
+private extension NSScreen {
+    var displayUUID: String? {
+        guard let id = deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID,
+              let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() else { return nil }
+        return CFUUIDCreateString(nil, uuid) as String
     }
 }

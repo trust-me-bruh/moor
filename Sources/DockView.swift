@@ -7,6 +7,9 @@ private typealias ViewState<Value> = SwiftUI.State<Value>
 
 struct DockView: View {
     @ObservedObject var store: DockStore
+    /// Gets the point where the drag began, measured from the window's top left corner.
+    var onDrag: (CGPoint) -> Void = { _ in }
+    var onDragEnd: () -> Void = {}
     @ViewState private var isDropTarget = false
 
     private var size: CGFloat { store.config.iconSize }
@@ -32,7 +35,10 @@ struct DockView: View {
                 ForEach(store.unpinnedApps, id: \.self) { path in
                     let item = DockItem(kind: .file, target: path)
                     IconTile(item: item, size: size, isRunning: true) { store.open(item) }
-                        .contextMenu { Button("Keep in Dock") { store.add([item]) } }
+                        .contextMenu {
+                            Button("Keep in Dock") { store.add([item]) }
+                            quitButtons(for: item)
+                        }
                 }
             }
         }
@@ -47,6 +53,10 @@ struct DockView: View {
             store.add(urls.map(DockItem.from))
             return !urls.isEmpty
         } isTargeted: { isDropTarget = $0 }
+        // Works from anywhere on the dock, icons included. A drag that starts on an icon does not open it.
+        .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .global)
+            .onChanged { onDrag($0.startLocation) }
+            .onEnded { _ in onDragEnd() })
         .fixedSize()
     }
 
@@ -83,6 +93,23 @@ struct DockView: View {
         Button(isVertical ? "Move Down" : "Move Right") { store.move(item, by: 1) }
         Divider()
         Button("Remove from Dock") { store.remove(item) }
+        quitButtons(for: item)
+    }
+
+    /// Holding Option turns Quit into Force Quit, as in Apple's Dock. SwiftUI can do that from macOS 15.
+    @ViewBuilder
+    private func quitButtons(for item: DockItem) -> some View {
+        if store.canQuit(item) {
+            Divider()
+            if #available(macOS 15, *) {
+                Button("Quit") { store.quit(item) }
+                    .modifierKeyAlternate(.option) {
+                        Button("Force Quit") { store.quit(item, force: true) }
+                    }
+            } else {
+                Button("Quit") { store.quit(item) }
+            }
+        }
     }
 }
 
