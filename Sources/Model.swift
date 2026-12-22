@@ -41,10 +41,22 @@ enum DockEdge: String, Codable, CaseIterable {
     var isVertical: Bool { self != .bottom }
 }
 
+/// A spot the dock was dragged to.
+struct DockPosition: Codable, Equatable {
+    /// The display's UUID, which stays the same across restarts.
+    var display: String?
+    /// The dock's centre as a fraction of the display's usable area, so it survives a resolution change.
+    var x: Double
+    var y: Double
+}
+
 struct DockConfig: Codable, Equatable {
     var setups: [Setup]
     var activeIndex = 0
+    /// Where the dock sits when `position` is nil. It always decides whether the dock is vertical.
     var edge: DockEdge = .bottom
+    /// Set once the dock has been dragged away from its edge.
+    var position: DockPosition?
     var autoHide = false
     var iconSize: Double = 48
     var showRunningApps = true
@@ -183,6 +195,22 @@ final class DockStore: ObservableObject {
             }
         } else if !NSWorkspace.shared.open(url) {
             NSSound.beep()
+        }
+    }
+
+    /// Finder is left out, as in Apple's Dock, because it is meant to stay open.
+    func canQuit(_ item: DockItem) -> Bool {
+        isRunning(item) && Bundle(path: item.target ?? "")?.bundleIdentifier != "com.apple.finder"
+    }
+
+    /// A normal quit lets the app ask about unsaved changes. A forced one does not.
+    func quit(_ item: DockItem, force: Bool = false) {
+        guard canQuit(item) else { return }
+        let path = Self.resolved(item.target ?? "")
+        for app in NSWorkspace.shared.runningApplications
+        where app.activationPolicy == .regular && app.bundleURL.map({ Self.resolved($0.path) }) == path {
+            let sent = force ? app.forceTerminate() : app.terminate()
+            if !sent { NSSound.beep() }
         }
     }
 

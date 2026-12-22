@@ -55,8 +55,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for edge in DockEdge.allCases {
             let item = add(edge.rawValue.capitalized, #selector(setEdge(_:)), to: position)
             item.representedObject = edge.rawValue
-            item.state = edge == store.config.edge ? .on : .off
+            item.state = store.config.position == nil && edge == store.config.edge ? .on : .off
         }
+        position.addItem(.separator())
+        // No action, so it shows as a greyed-out hint.
+        position.addItem(NSMenuItem(title: "Or drag the dock anywhere", action: nil, keyEquivalent: ""))
         let sizes = submenu("Icon Size", in: menu)
         for (title, size) in [("Small", 36), ("Medium", 48), ("Large", 64)] {
             let item = add(title, #selector(setSize(_:)), to: sizes)
@@ -137,7 +140,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func setEdge(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let edge = DockEdge(rawValue: raw) else { return }
-        store.update { $0.edge = edge }
+        store.update {
+            $0.edge = edge
+            $0.position = nil
+        }
     }
 
     @objc private func setSize(_ sender: NSMenuItem) {
