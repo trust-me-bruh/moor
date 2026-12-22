@@ -3,17 +3,21 @@ import Combine
 
 /// One thing in the dock.
 struct DockItem: Codable, Identifiable, Equatable {
-    enum Kind: String, Codable { case file, link, spacer, clock, battery }
+    enum Kind: String, Codable { case file, link, folder, spacer, clock, battery }
 
     var id = UUID()
     var kind: Kind
     /// File path for `.file` (apps, folders and documents), URL string for `.link`.
     var target: String?
+    /// The name and contents of a `.folder`, which groups tiles in the dock and is not a folder on disk.
+    var title: String?
+    var items: [DockItem]?
 
     var name: String {
         switch kind {
         case .file: return FileManager.default.displayName(atPath: target ?? "")
         case .link: return URL(string: target ?? "")?.host ?? target ?? "Link"
+        case .folder: return title ?? "Folder"
         case .spacer: return "Spacer"
         case .clock: return "Clock"
         case .battery: return "Battery"
@@ -21,6 +25,8 @@ struct DockItem: Codable, Identifiable, Equatable {
     }
 
     var isApp: Bool { kind == .file && (target ?? "").hasSuffix(".app") }
+    /// Widgets, spacers and other folders stay on the dock itself.
+    var canGoInFolder: Bool { kind == .file || kind == .link }
 
     static func from(_ url: URL) -> DockItem {
         url.isFileURL
@@ -34,6 +40,29 @@ struct Setup: Codable, Identifiable, Equatable {
     var id = UUID()
     var name: String
     var items: [DockItem]
+
+    var folders: [DockItem] { items.filter { $0.kind == .folder } }
+    /// Every tile, with folders replaced by what they hold.
+    var flattened: [DockItem] { items.flatMap { $0.kind == .folder ? $0.items ?? [] : [$0] } }
+
+    func folder(holding id: UUID) -> DockItem? {
+        folders.first { ($0.items ?? []).contains { $0.id == id } }
+    }
+
+    /// Changes the list that holds an item, which is the dock itself or one of its folders.
+    mutating func editList(holding id: UUID, _ change: (inout [DockItem], Int) -> Void) {
+        if let index = items.firstIndex(where: { $0.id == id }) {
+            change(&items, index)
+            return
+        }
+        for folder in items.indices {
+            guard var contents = items[folder].items,
+                  let index = contents.firstIndex(where: { $0.id == id }) else { continue }
+            change(&contents, index)
+            items[folder].items = contents
+            return
+        }
+    }
 }
 
 enum DockEdge: String, Codable, CaseIterable {
@@ -163,27 +192,88 @@ final class DockStore: ObservableObject {
     }
 
     func remove(_ item: DockItem) {
-        update { $0.setups[$0.activeIndex].items.removeAll { $0.id == item.id } }
+        updateActive { $0.editList(holding: item.id) { list, index in list.remove(at: index) } }
     }
 
     func move(_ item: DockItem, by offset: Int) {
-        update {
-            var items = $0.setups[$0.activeIndex].items
-            guard let from = items.firstIndex(where: { $0.id == item.id }),
-                  items.indices.contains(from + offset) else { return }
-            items.swapAt(from, from + offset)
-            $0.setups[$0.activeIndex].items = items
+        updateActive {
+            $0.editList(holding: item.id) { list, index in
+                guard list.indices.contains(index + offset) else { return }
+                list.swapAt(index, index + offset)
+            }
         }
     }
 
+    private func updateActive(_ change: (inout Setup) -> Void) {
+        update { change(&$0.setups[$0.activeIndex]) }
+    }
+
+    // MARK: Folders
+
+    /// The new folder takes the item's place, or goes after the folder that held it.
+    func addFolder(named name: String, holding item: DockItem? = nil) {
+        updateActive { setup in
+            var index = setup.items.count
+            if let item {
+                if let place = setup.items.firstIndex(where: { $0.id == item.id }) {
+                    index = place
+                } else if let old = setup.folder(holding: item.id),
+                          let place = setup.items.firstIndex(where: { $0.id == old.id }) {
+                    index = place + 1
+                }
+                setup.editList(holding: item.id) { list, index in list.remove(at: index) }
+            }
+            setup.items.insert(DockItem(kind: .folder, title: name, items: item.map { [$0] } ?? []), at: index)
+        }
+    }
+
+    /// Moves items into a folder. Ones that are not in the dock yet are added.
+    func put(_ items: [DockItem], in folder: DockItem) {
+        updateActive { setup in
+            guard setup.items.contains(where: { $0.id == folder.id }) else { return }
+            for item in items where item.canGoInFolder {
+                setup.editList(holding: item.id) { list, index in list.remove(at: index) }
+            }
+            setup.editList(holding: folder.id) { list, index in
+                list[index].items = (list[index].items ?? []) + items.filter(\.canGoInFolder)
+            }
+        }
+    }
+
+    /// Puts an item back on the dock, right after the folder it was in.
+    func moveOutOfFolder(_ item: DockItem) {
+        updateActive { setup in
+            guard let folder = setup.folder(holding: item.id) else { return }
+            setup.editList(holding: item.id) { list, index in list.remove(at: index) }
+            setup.editList(holding: folder.id) { list, index in list.insert(item, at: index + 1) }
+        }
+    }
+
+    func renameFolder(_ folder: DockItem, to name: String) {
+        updateActive { $0.editList(holding: folder.id) { list, index in list[index].title = name } }
+    }
+
+    /// Replaces a folder with what it holds.
+    func ungroup(_ folder: DockItem) {
+        updateActive {
+            $0.editList(holding: folder.id) { list, index in
+                list.replaceSubrange(index...index, with: list[index].items ?? [])
+            }
+        }
+    }
+
+    // MARK: Apps
+
+    /// A folder counts as running when any app in it is.
     func isRunning(_ item: DockItem) -> Bool {
-        item.isApp && runningApps.contains(Self.resolved(item.target ?? ""))
+        if item.kind == .folder { return (item.items ?? []).contains(where: isRunning) }
+        return item.isApp && runningApps.contains(Self.resolved(item.target ?? ""))
     }
 
     /// Open apps that the active setup does not already hold.
     var unpinnedApps: [String] {
         guard config.showRunningApps else { return [] }
-        let pinned = Set(active.items.filter(\.isApp).map { Self.resolved($0.target ?? "") })
+        let pinned = Set(active.flattened.filter(\.isApp).map { Self.resolved($0.target ?? "") })
         return runningApps.filter { !pinned.contains($0) }
     }
 
@@ -204,7 +294,7 @@ final class DockStore: ObservableObject {
 
     /// Finder is left out, as in Apple's Dock, because it is meant to stay open.
     func canQuit(_ item: DockItem) -> Bool {
-        isRunning(item) && Bundle(path: item.target ?? "")?.bundleIdentifier != "com.apple.finder"
+        item.isApp && isRunning(item) && Bundle(path: item.target ?? "")?.bundleIdentifier != "com.apple.finder"
     }
 
     /// A normal quit lets the app ask about unsaved changes. A forced one does not.

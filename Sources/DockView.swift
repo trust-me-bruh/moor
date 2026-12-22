@@ -3,10 +3,11 @@ import SwiftUI
 
 /// Names SwiftUI's property wrapper type directly. In recent SDKs `@State` is a macro whose plugin
 /// ships only with full Xcode, so this keeps the app buildable with the Command Line Tools.
-private typealias ViewState<Value> = SwiftUI.State<Value>
+typealias ViewState<Value> = SwiftUI.State<Value>
 
 struct DockView: View {
     @ObservedObject var store: DockStore
+    let folders: FolderPopover
     /// Gets the point where the drag began, measured from the window's top left corner.
     var onDrag: (CGPoint) -> Void = { _ in }
     var onDragEnd: () -> Void = {}
@@ -31,7 +32,7 @@ struct DockView: View {
                     .frame(minWidth: size, minHeight: size)
             }
             ForEach(store.active.items) { item in
-                tile(item).contextMenu { menu(for: item) }
+                tile(item).contextMenu { ItemMenu(store: store, item: item) }
             }
             if !store.unpinnedApps.isEmpty {
                 divider
@@ -40,7 +41,8 @@ struct DockView: View {
                     IconTile(item: item, size: size, isRunning: true) { store.open(item) }
                         .contextMenu {
                             Button("Keep in Dock") { store.add([item]) }
-                            quitButtons(for: item)
+                            FolderPicker(store: store, item: item, title: "Keep in Folder")
+                            QuitButtons(store: store, item: item)
                         }
                 }
             }
@@ -87,6 +89,7 @@ struct DockView: View {
         Button(isVertical ? "Make Horizontal" : "Make Vertical") {
             store.update { $0.vertical = !$0.isVertical }
         }
+        Button("New Folder…") { FolderPrompt.create(in: store) }
         Divider()
         Button("Restart Moor") { AppControl.restart() }
         Button("Quit Moor") { NSApp.terminate(nil) }
@@ -104,6 +107,8 @@ struct DockView: View {
         switch item.kind {
         case .file, .link:
             IconTile(item: item, size: size, isRunning: store.isRunning(item)) { store.open(item) }
+        case .folder:
+            FolderTile(store: store, folders: folders, folder: item, size: size)
         case .spacer:
             divider
         case .clock:
@@ -112,40 +117,9 @@ struct DockView: View {
             BatteryTile(size: size)
         }
     }
-
-    @ViewBuilder
-    private func menu(for item: DockItem) -> some View {
-        if item.kind == .file, let path = item.target {
-            Button("Show in Finder") {
-                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
-            }
-            Divider()
-        }
-        Button(isVertical ? "Move Up" : "Move Left") { store.move(item, by: -1) }
-        Button(isVertical ? "Move Down" : "Move Right") { store.move(item, by: 1) }
-        Divider()
-        Button("Remove from Dock") { store.remove(item) }
-        quitButtons(for: item)
-    }
-
-    /// Holding Option turns Quit into Force Quit, as in Apple's Dock. SwiftUI can do that from macOS 15.
-    @ViewBuilder
-    private func quitButtons(for item: DockItem) -> some View {
-        if store.canQuit(item) {
-            Divider()
-            if #available(macOS 15, *) {
-                Button("Quit") { store.quit(item) }
-                    .modifierKeyAlternate(.option) {
-                        Button("Force Quit") { store.quit(item, force: true) }
-                    }
-            } else {
-                Button("Quit") { store.quit(item) }
-            }
-        }
-    }
 }
 
-private struct IconTile: View {
+struct IconTile: View {
     let item: DockItem
     let size: CGFloat
     let isRunning: Bool
@@ -155,7 +129,7 @@ private struct IconTile: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 3) {
-                icon
+                ItemIcon(item: item, size: size)
                     .frame(width: size, height: size)
                     .scaleEffect(isHovering ? 1.12 : 1)
                     .animation(.spring(response: 0.25, dampingFraction: 0.7), value: isHovering)
@@ -170,9 +144,14 @@ private struct IconTile: View {
         .help(item.name)
         .accessibilityLabel(item.name)
     }
+}
 
-    @ViewBuilder
-    private var icon: some View {
+/// The picture for an app, file or link.
+struct ItemIcon: View {
+    let item: DockItem
+    let size: CGFloat
+
+    var body: some View {
         if item.kind == .link {
             Image(systemName: "link")
                 .font(.system(size: size * 0.4, weight: .semibold))

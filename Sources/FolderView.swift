@@ -1,0 +1,211 @@
+import AppKit
+import Combine
+import SwiftUI
+
+/// A folder on the dock, drawn as small copies of what it holds. Clicking it opens or closes it.
+struct FolderTile: View {
+    @ObservedObject var store: DockStore
+    let folders: FolderPopover
+    let folder: DockItem
+    let size: CGFloat
+    @ViewState private var anchor = NSView()
+    @ViewState private var isDropTarget = false
+
+    var body: some View {
+        Button { folders.toggle(folder, from: anchor) } label: {
+            VStack(spacing: 3) {
+                preview
+                    .frame(width: size, height: size)
+                    .background(FolderAnchor(view: anchor))
+                Circle()
+                    .fill(Color.primary.opacity(store.isRunning(folder) ? 0.7 : 0))
+                    .frame(width: 4, height: 4)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .dropDestination(for: URL.self) { urls, _ in
+            store.put(urls.map(DockItem.from), in: folder)
+            return !urls.isEmpty
+        } isTargeted: { isDropTarget = $0 }
+        .help(folder.name)
+        .accessibilityLabel("\(folder.name), folder")
+    }
+
+    private var preview: some View {
+        let items = folder.items ?? []
+        let columns = items.count > 4 ? 3 : 2
+        let side = size * 0.84
+        let gap = side * 0.06
+        let icon = (side * 0.84 - gap * CGFloat(columns - 1)) / CGFloat(columns)
+        let shape = RoundedRectangle(cornerRadius: size * 0.2, style: .continuous)
+        return VStack(alignment: .leading, spacing: gap) {
+            ForEach(rows(of: Array(items.prefix(columns * columns)), columns: columns), id: \.first?.id) { row in
+                HStack(spacing: gap) {
+                    ForEach(row) { ItemIcon(item: $0, size: icon).frame(width: icon, height: icon) }
+                }
+            }
+        }
+        .frame(width: side * 0.84, height: side * 0.84, alignment: .topLeading)
+        .frame(width: side, height: side)
+        .background(Color.primary.opacity(0.12), in: shape)
+        .overlay {
+            shape.strokeBorder(isDropTarget ? Color.accentColor : Color.primary.opacity(0.12),
+                               lineWidth: isDropTarget ? 2 : 1)
+        }
+    }
+}
+
+private func rows(of items: [DockItem], columns: Int) -> [[DockItem]] {
+    stride(from: 0, to: items.count, by: columns).map {
+        Array(items[$0..<min($0 + columns, items.count)])
+    }
+}
+
+/// Puts a plain view behind the tile, so the popover knows where to point.
+private struct FolderAnchor: NSViewRepresentable {
+    let view: NSView
+    func makeNSView(context: Context) -> NSView { view }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+}
+
+/// What an open folder shows.
+struct FolderContents: View {
+    @ObservedObject var store: DockStore
+    let folderID: UUID
+    var onOpen: () -> Void = {}
+
+    private var folder: DockItem? { store.active.folders.first { $0.id == folderID } }
+    private var size: CGFloat { store.config.iconSize }
+
+    var body: some View {
+        let items = folder?.items ?? []
+        let columns = max(1, Int(Double(items.count).squareRoot().rounded(.up)))
+        VStack(spacing: 12) {
+            Text(folder?.name ?? "")
+                .font(.headline)
+                .lineLimit(1)
+                .frame(maxWidth: 240)
+            if items.isEmpty {
+                Text("Drop apps here")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .frame(minHeight: size)
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(rows(of: items, columns: columns), id: \.first?.id) { row in
+                    HStack(alignment: .top, spacing: 6) {
+                        ForEach(row) { tile($0) }
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .frame(minWidth: 140)
+        .contentShape(Rectangle())
+        .dropDestination(for: URL.self) { urls, _ in
+            guard let folder else { return false }
+            store.put(urls.map(DockItem.from), in: folder)
+            return !urls.isEmpty
+        }
+        .fixedSize()
+    }
+
+    private func tile(_ item: DockItem) -> some View {
+        VStack(spacing: 2) {
+            IconTile(item: item, size: size, isRunning: store.isRunning(item)) {
+                onOpen()
+                store.open(item)
+            }
+            Text(item.name)
+                .font(.caption)
+                .lineLimit(1)
+                .frame(width: size + 24)
+        }
+        .contextMenu { ItemMenu(store: store, item: item) }
+    }
+}
+
+/// Lets the first click in an open folder count, although Moor is never the active app.
+private final class FolderHostingView: NSHostingView<FolderContents> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+/// Shows one open folder at a time, next to its tile.
+@MainActor
+final class FolderPopover {
+    private let store: DockStore
+    private let popover = NSPopover()
+    private var folderID: UUID?
+    private weak var anchor: NSView?
+    private var monitors: [Any] = []
+    private var subscription: AnyCancellable?
+
+    init(store: DockStore) {
+        self.store = store
+        // A transient popover does not notice clicks in other apps while Moor is inactive, so watch for them here.
+        popover.behavior = .applicationDefined
+        // @Published sends before the value changes, so look on the next pass.
+        subscription = store.$config.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.refresh() }
+    }
+
+    var isOpen: Bool { folderID != nil }
+
+    func toggle(_ folder: DockItem, from anchor: NSView) {
+        let wasOpen = folderID == folder.id
+        close()
+        guard !wasOpen, let window = anchor.window else { return }
+
+        let host = FolderHostingView(rootView: FolderContents(store: store, folderID: folder.id) { [weak self] in
+            self?.close()
+        })
+        let controller = NSViewController()
+        controller.view = host
+        popover.contentViewController = controller
+        popover.contentSize = host.fittingSize
+        folderID = folder.id
+        self.anchor = anchor
+        popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: edge(for: window))
+        watchClicks()
+    }
+
+    func close() {
+        guard isOpen else { return }
+        folderID = nil
+        monitors.forEach(NSEvent.removeMonitor)
+        monitors = []
+        popover.close()
+    }
+
+    /// Opens toward the middle of the display, so a dock at any edge has room for it.
+    private func edge(for window: NSWindow) -> NSRectEdge {
+        let area = window.screen?.visibleFrame ?? .zero
+        if store.config.isVertical { return window.frame.midX < area.midX ? .maxX : .minX }
+        return window.frame.midY < area.midY ? .maxY : .minY
+    }
+
+    private func refresh() {
+        guard let folderID else { return }
+        guard store.active.folders.contains(where: { $0.id == folderID }) else { return close() }
+        if let host = popover.contentViewController?.view { popover.contentSize = host.fittingSize }
+    }
+
+    /// Closes the folder on a click anywhere else. Its own tile is left out, because that click closes it too.
+    private func watchClicks() {
+        let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        if let monitor = NSEvent.addGlobalMonitorForEvents(matching: clicks, handler: { [weak self] _ in
+            MainActor.assumeIsolated { self?.close() }
+        }) { monitors.append(monitor) }
+        if let monitor = NSEvent.addLocalMonitorForEvents(matching: clicks, handler: { [weak self] event in
+            MainActor.assumeIsolated { self?.closeUnlessInside(event) }
+            return event
+        }) { monitors.append(monitor) }
+    }
+
+    private func closeUnlessInside(_ event: NSEvent) {
+        if let window = event.window, window === popover.contentViewController?.view.window { return }
+        if let anchor, event.window === anchor.window,
+           anchor.bounds.contains(anchor.convert(event.locationInWindow, from: nil)) { return }
+        close()
+    }
+}
