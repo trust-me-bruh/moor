@@ -80,7 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add("Link…", #selector(addLink), to: addMenu)
         addMenu.addItem(.separator())
         add("New Folder…", #selector(newFolder), to: addMenu)
-        for (title, kind) in [("Spacer", DockItem.Kind.spacer), ("Clock", .clock), ("Battery", .battery)] {
+        for (title, kind) in [("Divider", DockItem.Kind.divider), ("Clock", .clock), ("Battery", .battery)] {
             add(title, #selector(addWidget(_:)), to: addMenu).representedObject = kind.rawValue
         }
 

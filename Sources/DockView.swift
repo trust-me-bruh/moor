@@ -11,13 +11,23 @@ struct DockView: View {
     /// Gets the point where the drag began, measured from the window's top left corner.
     var onDrag: (CGPoint) -> Void = { _ in }
     var onDragEnd: () -> Void = {}
+    /// Called with true while a divider is being dragged to a new place.
+    var onDividerDrag: (Bool) -> Void = { _ in }
     @ViewState private var isDropTarget = false
+    /// The divider being dragged and where it would land. It is saved when the drag ends.
+    @ViewState private var movingDivider: (id: UUID, index: Int)?
+    @ViewState private var tileFrames: [UUID: CGRect] = [:]
 
     /// Set when the dock would not fit on the display at the chosen icon size.
     var fittedSize: CGFloat?
 
     private var size: CGFloat { fittedSize ?? store.config.iconSize }
     private var isVertical: Bool { store.config.isVertical }
+
+    private var shownItems: [DockItem] {
+        guard let movingDivider else { return store.active.items }
+        return store.active.items.moving(movingDivider.id, to: movingDivider.index)
+    }
 
     var body: some View {
         let layout = isVertical
@@ -31,11 +41,15 @@ struct DockView: View {
                     .foregroundStyle(.secondary)
                     .frame(minWidth: size, minHeight: size)
             }
-            ForEach(store.active.items) { item in
-                tile(item).contextMenu { ItemMenu(store: store, item: item) }
+            ForEach(shownItems) { item in
+                tile(item)
+                    .background(GeometryReader { area in
+                        Color.clear.preference(key: TileFrames.self, value: [item.id: area.frame(in: .named("dock"))])
+                    })
+                    .contextMenu { ItemMenu(store: store, item: item) }
             }
             if !store.unpinnedApps.isEmpty {
-                divider
+                openAppsLine
                 ForEach(store.unpinnedApps, id: \.self) { path in
                     let item = DockItem(kind: .file, target: path)
                     IconTile(item: item, size: size, isRunning: true) { store.open(item) }
@@ -48,6 +62,8 @@ struct DockView: View {
             }
             dockMenuButton
         }
+        .coordinateSpace(name: "dock")
+        .onPreferenceChange(TileFrames.self) { tileFrames = $0 }
         .padding(10)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay {
@@ -59,7 +75,7 @@ struct DockView: View {
             store.add(urls.map(DockItem.from))
             return !urls.isEmpty
         } isTargeted: { isDropTarget = $0 }
-        // Works from anywhere on the dock, icons included. A drag that starts on an icon does not open it.
+        // Works from anywhere on the dock except its dividers, which have a drag of their own. Icons are included. A drag that starts on an icon does not open it.
         .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .global)
             .onChanged { onDrag($0.startLocation) }
             .onEnded { _ in onDragEnd() })
@@ -90,16 +106,39 @@ struct DockView: View {
             store.update { $0.vertical = !$0.isVertical }
         }
         Button("New Folder…") { FolderPrompt.create(in: store) }
+        Button("Add Divider") { store.add([DockItem(kind: .divider)]) }
         Divider()
         Button("Restart Moor") { AppControl.restart() }
         Button("Quit Moor") { NSApp.terminate(nil) }
     }
 
-    private var divider: some View {
-        Color.primary.opacity(0.2)
-            .frame(width: isVertical ? size * 0.7 : 1, height: isVertical ? 1 : size * 0.7)
+    /// Always there and thinner than the user's own dividers, which can be moved past anything but this.
+    private var openAppsLine: some View {
+        Color.primary.opacity(0.4)
+            .frame(width: isVertical ? size * 0.6 : 1, height: isVertical ? 1 : size * 0.6)
             .padding(isVertical ? .vertical : .horizontal, 6)
             .contentShape(Rectangle())
+            .help("Open apps")
+    }
+
+    /// Slides a divider between the other tiles while the dock stays where it is.
+    private func dividerDrag(_ item: DockItem) -> some Gesture {
+        DragGesture(minimumDistance: 2, coordinateSpace: .named("dock"))
+            .onChanged { drag in
+                onDividerDrag(true)
+                let pointer = isVertical ? drag.location.y : drag.location.x
+                let index = store.active.items.filter { other in
+                    guard other.id != item.id, let frame = tileFrames[other.id] else { return false }
+                    return (isVertical ? frame.midY : frame.midX) < pointer
+                }.count
+                guard movingDivider?.id != item.id || movingDivider?.index != index else { return }
+                withAnimation(.easeOut(duration: 0.15)) { movingDivider = (item.id, index) }
+            }
+            .onEnded { _ in
+                if let movingDivider { store.move(item, to: movingDivider.index) }
+                movingDivider = nil
+                onDividerDrag(false)
+            }
     }
 
     @ViewBuilder
@@ -109,13 +148,49 @@ struct DockView: View {
             IconTile(item: item, size: size, isRunning: store.isRunning(item)) { store.open(item) }
         case .folder:
             FolderTile(store: store, folders: folders, folder: item, size: size)
-        case .spacer:
-            divider
+        case .divider:
+            DividerLine(size: size, isVertical: isVertical, isMoving: movingDivider?.id == item.id)
+                .gesture(dividerDrag(item))
+                .help("Drag to move this divider")
+                .accessibilityElement()
+                .accessibilityLabel("Divider")
         case .clock:
             ClockTile(size: size)
         case .battery:
             BatteryTile(size: size)
         }
+    }
+}
+
+/// Where each pinned tile sits on the dock.
+private struct TileFrames: PreferenceKey {
+    static let defaultValue: [UUID: CGRect] = [:]
+    static func reduce(value: inout [UUID: CGRect], nextValue: () -> [UUID: CGRect]) {
+        value.merge(nextValue()) { $1 }
+    }
+}
+
+/// The line between groups of tiles, across the direction the dock runs in.
+struct DividerLine: View {
+    let size: CGFloat
+    let isVertical: Bool
+    var isMoving = false
+    @Environment(\.colorScheme) private var colorScheme
+    @ViewState private var isHovering = false
+
+    var body: some View {
+        Capsule()
+            .fill(isMoving || isHovering ? Color.accentColor : Color.primary.opacity(0.65))
+            // The dock is see-through, so a faint edge in the opposite shade keeps the line clear on any wallpaper.
+            .background {
+                Capsule().fill((colorScheme == .dark ? Color.black : Color.white).opacity(0.35)).padding(-1)
+            }
+            .frame(width: isVertical ? size * 0.8 : 2, height: isVertical ? 2 : size * 0.8)
+            .padding(isVertical ? .vertical : .horizontal, 6)
+            // As wide as the icons and reaching into the gaps beside it, so a thin line is easy to grab.
+            .frame(width: isVertical ? size : nil, height: isVertical ? nil : size)
+            .contentShape(Rectangle().inset(by: -4))
+            .onHover { isHovering = $0 }
     }
 }
 

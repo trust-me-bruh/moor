@@ -22,6 +22,7 @@ final class DockPanelController {
     private var lastInside = Date()
     /// From the window's origin to the pointer, while the dock is being dragged.
     private var dragOffset: CGSize?
+    private var isMovingDivider = false
 
     private let margin: CGFloat = 8
 
@@ -43,6 +44,7 @@ final class DockPanelController {
 
         host.rootView.onDrag = { [weak self] start in self?.drag(from: start) }
         host.rootView.onDragEnd = { [weak self] in self?.endDrag() }
+        host.rootView.onDividerDrag = { [weak self] in self?.isMovingDivider = $0 }
 
         // @Published sends before the value changes, so lay out on the next pass.
         subscription = store.$config.combineLatest(store.$runningApps)
@@ -211,6 +213,7 @@ final class DockPanelController {
                 setHidden(false)
             }
         } else if shown.insetBy(dx: -margin * 2, dy: -margin * 2).contains(mouse)
+                    || (isMovingDivider && NSEvent.pressedMouseButtons & 1 == 1)
                     || folders.isOpen || RunLoop.main.currentMode == .eventTracking {
             lastInside = Date()
         } else if Date().timeIntervalSince(lastInside) > 0.6 {

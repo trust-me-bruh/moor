@@ -3,7 +3,11 @@ import Combine
 
 /// One thing in the dock.
 struct DockItem: Codable, Identifiable, Equatable {
-    enum Kind: String, Codable { case file, link, folder, spacer, clock, battery }
+    enum Kind: String, Codable {
+        case file, link, folder, clock, battery
+        /// Saved under its first name, so settings from earlier versions still load.
+        case divider = "spacer"
+    }
 
     var id = UUID()
     var kind: Kind
@@ -18,14 +22,14 @@ struct DockItem: Codable, Identifiable, Equatable {
         case .file: return FileManager.default.displayName(atPath: target ?? "")
         case .link: return URL(string: target ?? "")?.host ?? target ?? "Link"
         case .folder: return title ?? "Folder"
-        case .spacer: return "Spacer"
+        case .divider: return "Divider"
         case .clock: return "Clock"
         case .battery: return "Battery"
         }
     }
 
     var isApp: Bool { kind == .file && (target ?? "").hasSuffix(".app") }
-    /// Widgets, spacers and other folders stay on the dock itself.
+    /// Widgets, dividers and other folders stay on the dock itself.
     var canGoInFolder: Bool { kind == .file || kind == .link }
 
     static func from(_ url: URL) -> DockItem {
@@ -34,6 +38,18 @@ struct DockItem: Codable, Identifiable, Equatable {
             : DockItem(kind: .link, target: url.absoluteString)
     }
 }
+
+extension Array where Element == DockItem {
+    /// The index counts the other items only.
+    func moving(_ id: UUID, to index: Int) -> [DockItem] {
+        guard let item = first(where: { $0.id == id }) else { return self }
+        var others = filter { $0.id != id }
+        others.insert(item, at: Swift.min(Swift.max(index, 0), others.count))
+        return others
+    }
+}
+
+enum DividerSide { case before, after }
 
 /// A named set of items, such as Work or Personal.
 struct Setup: Codable, Identifiable, Equatable {
@@ -99,7 +115,7 @@ struct DockConfig: Codable, Equatable {
             ids.compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }
                 .map(DockItem.from)
         }
-        let widgets = [DockItem(kind: .spacer), DockItem(kind: .clock), DockItem(kind: .battery)]
+        let widgets = [DockItem(kind: .divider), DockItem(kind: .clock), DockItem(kind: .battery)]
         return DockConfig(setups: [
             Setup(name: "Work",
                   items: apps(["com.apple.finder", "com.apple.Safari", "com.apple.mail",
@@ -191,6 +207,14 @@ final class DockStore: ObservableObject {
         update { $0.setups[$0.activeIndex].items += items }
     }
 
+    /// Puts a divider on the dock right before or after an item that is on the dock itself.
+    func addDivider(_ side: DividerSide, _ item: DockItem) {
+        updateActive { setup in
+            guard let index = setup.items.firstIndex(where: { $0.id == item.id }) else { return }
+            setup.items.insert(DockItem(kind: .divider), at: side == .before ? index : index + 1)
+        }
+    }
+
     func remove(_ item: DockItem) {
         updateActive { $0.editList(holding: item.id) { list, index in list.remove(at: index) } }
     }
@@ -202,6 +226,18 @@ final class DockStore: ObservableObject {
                 list.swapAt(index, index + offset)
             }
         }
+    }
+
+    /// Whether an item has a neighbour that many places along to swap with.
+    func canMove(_ item: DockItem, by offset: Int) -> Bool {
+        let list = active.folder(holding: item.id)?.items ?? active.items
+        guard let index = list.firstIndex(where: { $0.id == item.id }) else { return false }
+        return list.indices.contains(index + offset)
+    }
+
+    /// Puts an item that is on the dock itself at a place counted without the item.
+    func move(_ item: DockItem, to index: Int) {
+        updateActive { $0.items = $0.items.moving(item.id, to: index) }
     }
 
     private func updateActive(_ change: (inout Setup) -> Void) {
