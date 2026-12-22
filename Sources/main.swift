@@ -107,6 +107,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         add("Show Open Apps", #selector(toggleRunningApps), to: menu).state =
             store.config.showRunningApps ? .on : .off
+        if PreviewAccess.isSupported {
+            add("Show Window Previews", #selector(togglePreviews), to: menu).state =
+                store.config.showsPreviews ? .on : .off
+        }
         add("Hide Automatically", #selector(toggleAutoHide), to: menu).state =
             store.config.autoHide ? .on : .off
 
@@ -199,6 +203,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func toggleAutoHide() { store.update { $0.autoHide.toggle() } }
+
+    @objc private func togglePreviews() { store.togglePreviews() }
 
     @objc private func toggleRunningApps() { store.update { $0.showRunningApps.toggle() } }
 
