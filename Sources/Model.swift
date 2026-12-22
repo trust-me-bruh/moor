@@ -53,13 +53,17 @@ struct DockPosition: Codable, Equatable {
 struct DockConfig: Codable, Equatable {
     var setups: [Setup]
     var activeIndex = 0
-    /// Where the dock sits when `position` is nil. It always decides whether the dock is vertical.
+    /// Where the dock sits when `position` is nil.
     var edge: DockEdge = .bottom
     /// Set once the dock has been dragged away from its edge.
     var position: DockPosition?
+    /// Set once a direction has been picked. Otherwise the edge decides, as in Apple's Dock.
+    var vertical: Bool?
     var autoHide = false
     var iconSize: Double = 48
     var showRunningApps = true
+
+    var isVertical: Bool { vertical ?? edge.isVertical }
 
     static var starter: DockConfig {
         func apps(_ ids: [String]) -> [DockItem] {

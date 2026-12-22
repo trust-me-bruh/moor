@@ -68,10 +68,8 @@ final class DockPanelController {
 
     private func layout(animated: Bool) {
         guard !isDragging, let screen = dockScreen else { return }
-        host.layoutSubtreeIfNeeded()
-        let frame = isHidden
-            ? hiddenFrame(size: host.fittingSize, on: screen)
-            : shownFrame(size: host.fittingSize, on: screen)
+        let size = fittedSize(on: screen)
+        let frame = isHidden ? hiddenFrame(size: size, on: screen) : shownFrame(size: size, on: screen)
         if animated {
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.2
@@ -83,6 +81,34 @@ final class DockPanelController {
             panel.alphaValue = isHidden ? 0 : 1
         }
         panel.invalidateShadow()
+    }
+
+    /// Shrinks the icons when the dock would be longer than the display, as Apple's Dock does.
+    private func fittedSize(on screen: NSScreen) -> CGSize {
+        let vertical = store.config.isVertical
+        let area = screen.visibleFrame
+        let room = (vertical ? area.height : area.width) - margin * 2
+        func measure(_ iconSize: CGFloat?) -> CGSize {
+            host.rootView.fittedSize = iconSize
+            host.layoutSubtreeIfNeeded()
+            return host.fittingSize
+        }
+        func length(_ size: CGSize) -> CGFloat { vertical ? size.height : size.width }
+
+        var size = measure(nil)
+        guard length(size) > room else { return size }
+        // Padding and gaps keep their size, so use two measurements to find how much the icons add.
+        let full = store.config.iconSize
+        let half = length(measure(full / 2))
+        let perPoint = (length(size) - half) / (full / 2)
+        var iconSize = perPoint > 0 ? (full / 2 + (room - half) / perPoint).rounded(.down) : full / 2
+        iconSize = max(iconSize, 16)
+        size = measure(iconSize)
+        while length(size) > room, iconSize > 16 {
+            iconSize -= 1
+            size = measure(iconSize)
+        }
+        return size
     }
 
     /// `visibleFrame` leaves out Apple's Dock and the menu bar, so the two docks do not overlap.

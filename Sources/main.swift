@@ -1,5 +1,21 @@
 import AppKit
 
+enum AppControl {
+    /// Hands over to a small helper that waits for this copy to quit, so two docks never show at once.
+    @MainActor static func restart() {
+        let helper = Process()
+        helper.executableURL = URL(fileURLWithPath: "/bin/sh")
+        helper.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.1; done; exec /usr/bin/open \"$2\"",
+                            "sh", String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundlePath]
+        do {
+            try helper.run()
+            NSApp.terminate(nil)
+        } catch {
+            NSSound.beep()
+        }
+    }
+}
+
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let store = DockStore()
@@ -58,6 +74,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.state = store.config.position == nil && edge == store.config.edge ? .on : .off
         }
         position.addItem(.separator())
+        for (title, vertical) in [("Horizontal", false), ("Vertical", true)] {
+            let item = add(title, #selector(setDirection(_:)), to: position)
+            item.representedObject = vertical
+            item.state = vertical == store.config.isVertical ? .on : .off
+        }
+        position.addItem(.separator())
         // No action, so it shows as a greyed-out hint.
         position.addItem(NSMenuItem(title: "Or drag the dock anywhere", action: nil, keyEquivalent: ""))
         let sizes = submenu("Icon Size", in: menu)
@@ -72,6 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             store.config.autoHide ? .on : .off
 
         menu.addItem(.separator())
+        add("Restart Moor", #selector(restart), to: menu)
         add("Quit Moor", #selector(quit), to: menu)
     }
 
@@ -143,7 +166,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         store.update {
             $0.edge = edge
             $0.position = nil
+            $0.vertical = nil
         }
+    }
+
+    @objc private func setDirection(_ sender: NSMenuItem) {
+        guard let vertical = sender.representedObject as? Bool else { return }
+        store.update { $0.vertical = vertical }
     }
 
     @objc private func setSize(_ sender: NSMenuItem) {
@@ -153,6 +182,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func toggleAutoHide() { store.update { $0.autoHide.toggle() } }
 
     @objc private func toggleRunningApps() { store.update { $0.showRunningApps.toggle() } }
+
+    @objc private func restart() { AppControl.restart() }
 
     @objc private func quit() { NSApp.terminate(nil) }
 

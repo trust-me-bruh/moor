@@ -12,8 +12,11 @@ struct DockView: View {
     var onDragEnd: () -> Void = {}
     @ViewState private var isDropTarget = false
 
-    private var size: CGFloat { store.config.iconSize }
-    private var isVertical: Bool { store.config.edge.isVertical }
+    /// Set when the dock would not fit on the display at the chosen icon size.
+    var fittedSize: CGFloat?
+
+    private var size: CGFloat { fittedSize ?? store.config.iconSize }
+    private var isVertical: Bool { store.config.isVertical }
 
     var body: some View {
         let layout = isVertical
@@ -41,6 +44,7 @@ struct DockView: View {
                         }
                 }
             }
+            dockMenuButton
         }
         .padding(10)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -57,7 +61,35 @@ struct DockView: View {
         .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .global)
             .onChanged { onDrag($0.startLocation) }
             .onEnded { _ in onDragEnd() })
+        .contextMenu { dockMenu }
         .fixedSize()
+    }
+
+    /// A spot at the end of the dock that opens the dock's own menu when clicked.
+    private var dockMenuButton: some View {
+        Menu { dockMenu } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .rotationEffect(.degrees(isVertical ? 0 : 90))
+                .frame(width: isVertical ? size : 18, height: isVertical ? 18 : size)
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .help("Dock options")
+        .accessibilityLabel("Dock options")
+    }
+
+    @ViewBuilder
+    private var dockMenu: some View {
+        Button(isVertical ? "Make Horizontal" : "Make Vertical") {
+            store.update { $0.vertical = !$0.isVertical }
+        }
+        Divider()
+        Button("Restart Moor") { AppControl.restart() }
+        Button("Quit Moor") { NSApp.terminate(nil) }
     }
 
     private var divider: some View {
