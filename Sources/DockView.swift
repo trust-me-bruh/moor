@@ -98,12 +98,7 @@ struct DockView: View {
     }
 
     private var divider: some View {
-        Color.primary.opacity(0.2)
-            .frame(width: isVertical ? size * 0.7 : 1, height: isVertical ? 1 : size * 0.7)
-            .padding(isVertical ? .vertical : .horizontal, 6)
-            // As wide as the icons, so a thin line is still easy to right-click.
-            .frame(width: isVertical ? size : nil, height: isVertical ? nil : size)
-            .contentShape(Rectangle())
+        DividerLine(size: size, isVertical: isVertical)
     }
 
     @ViewBuilder
@@ -123,6 +118,27 @@ struct DockView: View {
         case .battery:
             BatteryTile(size: size)
         }
+    }
+}
+
+/// The line between groups of tiles, across the direction the dock runs in.
+struct DividerLine: View {
+    let size: CGFloat
+    let isVertical: Bool
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Capsule()
+            .fill(Color.primary.opacity(0.65))
+            // The dock is see-through, so a faint edge in the opposite shade keeps the line clear on any wallpaper.
+            .background {
+                Capsule().fill((colorScheme == .dark ? Color.black : Color.white).opacity(0.35)).padding(-1)
+            }
+            .frame(width: isVertical ? size * 0.8 : 2, height: isVertical ? 2 : size * 0.8)
+            .padding(isVertical ? .vertical : .horizontal, 6)
+            // As wide as the icons, so a thin line is still easy to right-click.
+            .frame(width: isVertical ? size : nil, height: isVertical ? nil : size)
+            .contentShape(Rectangle())
     }
 }
 
