@@ -11,3 +11,7 @@ A small second dock for macOS 13 or later. It sits next to Apple's Dock and need
 - The menu bar icon also has position, icon size, auto-hide, links, spacers, and the clock and battery widgets.
 
 Settings are saved in `~/Library/Application Support/Moor/config.json`.
+
+## License
+
+[MIT](LICENSE)
