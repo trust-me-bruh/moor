@@ -14,6 +14,22 @@ enum AppControl {
             NSSound.beep()
         }
     }
+
+    /// Asks for a line of text. Nil means it was cancelled or left empty.
+    @MainActor static func ask(_ title: String, value: String = "", button: String) -> String? {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.addButton(withTitle: button)
+        alert.addButton(withTitle: "Cancel")
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.stringValue = value
+        alert.accessoryView = field
+        alert.window.initialFirstResponder = field
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return nil }
+        let text = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : text
+    }
 }
 
 @MainActor
@@ -63,6 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add("App, File or Folder…", #selector(addFiles), to: addMenu)
         add("Link…", #selector(addLink), to: addMenu)
         addMenu.addItem(.separator())
+        add("New Folder…", #selector(newFolder), to: addMenu)
         for (title, kind) in [("Spacer", DockItem.Kind.spacer), ("Clock", .clock), ("Battery", .battery)] {
             add(title, #selector(addWidget(_:)), to: addMenu).representedObject = kind.rawValue
         }
@@ -119,11 +136,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func pickSetup(_ sender: NSMenuItem) { store.activate(sender.tag) }
 
     @objc private func newSetup() {
-        if let name = ask("Name the new setup", button: "Create") { store.addSetup(named: name) }
+        if let name = AppControl.ask("Name the new setup", button: "Create") { store.addSetup(named: name) }
     }
 
     @objc private func renameSetup() {
-        if let name = ask("Rename this setup", value: store.active.name, button: "Rename") {
+        if let name = AppControl.ask("Rename this setup", value: store.active.name, button: "Rename") {
             store.renameActive(to: name)
         }
     }
@@ -150,11 +167,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func addLink() {
-        guard var text = ask("Add a link", value: "https://", button: "Add") else { return }
+        guard var text = AppControl.ask("Add a link", value: "https://", button: "Add") else { return }
         if !text.contains("://") { text = "https://" + text }
         guard let url = URL(string: text), url.host != nil else { return NSSound.beep() }
         store.add([DockItem(kind: .link, target: url.absoluteString)])
     }
+
+    @objc private func newFolder() { FolderPrompt.create(in: store) }
 
     @objc private func addWidget(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let kind = DockItem.Kind(rawValue: raw) else { return }
@@ -186,21 +205,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func restart() { AppControl.restart() }
 
     @objc private func quit() { NSApp.terminate(nil) }
-
-    private func ask(_ title: String, value: String = "", button: String) -> String? {
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.addButton(withTitle: button)
-        alert.addButton(withTitle: "Cancel")
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
-        field.stringValue = value
-        alert.accessoryView = field
-        alert.window.initialFirstResponder = field
-        NSApp.activate(ignoringOtherApps: true)
-        guard alert.runModal() == .alertFirstButtonReturn else { return nil }
-        let text = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? nil : text
-    }
 }
 
 let app = NSApplication.shared

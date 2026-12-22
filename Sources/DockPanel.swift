@@ -12,6 +12,7 @@ private final class DockHostingView: NSHostingView<DockView> {
 @MainActor
 final class DockPanelController {
     private let store: DockStore
+    private let folders: FolderPopover
     private let panel: NSPanel
     private let host: DockHostingView
     private var subscription: AnyCancellable?
@@ -26,7 +27,8 @@ final class DockPanelController {
 
     init(store: DockStore) {
         self.store = store
-        host = DockHostingView(rootView: DockView(store: store))
+        folders = FolderPopover(store: store)
+        host = DockHostingView(rootView: DockView(store: store, folders: folders))
         host.sizingOptions = [.intrinsicContentSize]
         panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                         backing: .buffered, defer: false)
@@ -158,6 +160,7 @@ final class DockPanelController {
 
     /// Follows the pointer in screen coordinates, because the window moves under the gesture.
     private func drag(from start: CGPoint) {
+        folders.close()
         let mouse = NSEvent.mouseLocation
         let offset = CGSize(width: start.x, height: panel.frame.height - start.y)
         dragOffset = offset
@@ -208,7 +211,7 @@ final class DockPanelController {
                 setHidden(false)
             }
         } else if shown.insetBy(dx: -margin * 2, dy: -margin * 2).contains(mouse)
-                    || RunLoop.main.currentMode == .eventTracking {
+                    || folders.isOpen || RunLoop.main.currentMode == .eventTracking {
             lastInside = Date()
         } else if Date().timeIntervalSince(lastInside) > 0.6 {
             setHidden(true)
