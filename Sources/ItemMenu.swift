@@ -29,7 +29,9 @@ struct ItemMenu: View {
             Divider()
         }
         Button(movesVertically ? "Move Up" : "Move Left") { store.move(item, by: -1) }
+            .disabled(!store.canMove(item, by: -1))
         Button(movesVertically ? "Move Down" : "Move Right") { store.move(item, by: 1) }
+            .disabled(!store.canMove(item, by: 1))
         Divider()
         if item.kind != .divider && !isInFolder {
             Button(movesVertically ? "Add Divider Above" : "Add Divider to the Left") {

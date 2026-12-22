@@ -39,6 +39,16 @@ struct DockItem: Codable, Identifiable, Equatable {
     }
 }
 
+extension Array where Element == DockItem {
+    /// The index counts the other items only.
+    func moving(_ id: UUID, to index: Int) -> [DockItem] {
+        guard let item = first(where: { $0.id == id }) else { return self }
+        var others = filter { $0.id != id }
+        others.insert(item, at: Swift.min(Swift.max(index, 0), others.count))
+        return others
+    }
+}
+
 enum DividerSide { case before, after }
 
 /// A named set of items, such as Work or Personal.
@@ -216,6 +226,18 @@ final class DockStore: ObservableObject {
                 list.swapAt(index, index + offset)
             }
         }
+    }
+
+    /// Whether an item has a neighbour that many places along to swap with.
+    func canMove(_ item: DockItem, by offset: Int) -> Bool {
+        let list = active.folder(holding: item.id)?.items ?? active.items
+        guard let index = list.firstIndex(where: { $0.id == item.id }) else { return false }
+        return list.indices.contains(index + offset)
+    }
+
+    /// Puts an item that is on the dock itself at a place counted without the item.
+    func move(_ item: DockItem, to index: Int) {
+        updateActive { $0.items = $0.items.moving(item.id, to: index) }
     }
 
     private func updateActive(_ change: (inout Setup) -> Void) {
