@@ -49,7 +49,7 @@ To get the latest version later, run `brew upgrade --fetch-HEAD moor` and choose
 - Make the dock small, medium or large with Dock Size, from the dots or the menu bar icon.
 - Let the wallpaper show through the dock with Transparency, in the same two menus. It works with any background color, and the icons stay solid.
 - Give the dock a background color with Background Color, from the dots or the menu bar icon. Pick one from the list, or choose Custom for any color and how see-through it is. The dividers and text turn light or dark to stay clear on it.
-- Switch setups with Control-Option-1 to 9, or from the menu bar icon.
+- Keep several setups, each with its own tiles. Make and switch them with Setups, from the dots or the menu bar icon, or switch with Control-Option-1 to 9.
 - The menu bar icon also has position, dock size, magnification, transparency, background color, auto-hide, window previews, links, dividers, and the clock and battery widgets.
 
 Settings are saved in `~/Library/Application Support/Moor/config.json`.

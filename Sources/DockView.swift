@@ -190,6 +190,8 @@ struct DockView: View {
 
     @ViewBuilder
     private var dockMenu: some View {
+        SetupMenu(store: store)
+        Divider()
         Button(isVertical ? "Make Horizontal" : "Make Vertical") {
             store.update { $0.vertical = !$0.isVertical }
         }
