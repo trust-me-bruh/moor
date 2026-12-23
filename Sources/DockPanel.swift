@@ -23,7 +23,21 @@ final class DockPanelController {
     private var lastInside = Date()
     /// From the window's origin to the pointer, while the dock is being dragged.
     private var dragOffset: CGSize?
+    private var dragStart: CGPoint?
     private var isMovingDivider = false
+
+    /// Where the dock is when it shows and nothing is magnified.
+    private var restFrame = NSRect.zero
+    private let magnifier = Magnifier()
+    private var magnifyTimer: Timer?
+    private var lastStep = Date()
+    /// From 0, at rest, to 1.
+    private var magnifyProgress: CGFloat = 0
+    /// Where the pointer last was on the dock, measured along it from its start at rest. Nil once it has left.
+    private var magnifyPoint: CGFloat?
+    /// The same, but kept while the icons shrink after the pointer has left.
+    private var lastPoint: CGFloat = 0
+    private var magnifiedAreas: [NSRect] = []
 
     private let margin: CGFloat = 8
 
@@ -32,7 +46,8 @@ final class DockPanelController {
         previews = PreviewPopover(store: store)
         folders = FolderPopover(store: store, previews: previews)
         previews.folders = folders
-        host = DockHostingView(rootView: DockView(store: store, folders: folders, previews: previews))
+        host = DockHostingView(rootView: DockView(store: store, folders: folders, previews: previews,
+                                                  magnifier: magnifier))
         host.sizingOptions = [.intrinsicContentSize]
         panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                         backing: .buffered, defer: false)
@@ -47,6 +62,7 @@ final class DockPanelController {
 
         host.rootView.onDrag = { [weak self] start in self?.drag(from: start) }
         host.rootView.onDragEnd = { [weak self] in self?.endDrag() }
+        host.rootView.onPointer = { [weak self] in self?.startMagnifying() }
         host.rootView.onDividerDrag = { [weak self] moving in
             if moving { self?.previews.close() }
             self?.isMovingDivider = moving
@@ -78,8 +94,18 @@ final class DockPanelController {
 
     private func layout(animated: Bool) {
         guard !isDragging, let screen = dockScreen else { return }
+        IconCache.clear()
+        // Sizes are measured at rest. If icons are magnified now, they are again before anything is drawn.
+        let wasMagnified = magnifier.shape != nil
+        magnifier.shape = nil
         let size = fittedSize(on: screen)
-        let frame = isHidden ? hiddenFrame(size: size, on: screen) : shownFrame(size: size, on: screen)
+        restFrame = shownFrame(size: size, on: screen)
+        if wasMagnified {
+            if store.config.magnifies && !isHidden { return magnify(on: screen) }
+            stopMagnifying()
+            panel.hasShadow = true
+        }
+        let frame = isHidden ? hiddenFrame(size: size, on: screen) : restFrame
         if animated {
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.2
@@ -171,8 +197,15 @@ final class DockPanelController {
         folders.close()
         previews.close()
         let mouse = NSEvent.mouseLocation
-        let offset = CGSize(width: start.x, height: panel.frame.height - start.y)
-        dragOffset = offset
+        if dragOffset == nil || dragStart != start {
+            let point = NSPoint(x: panel.frame.minX + start.x, y: panel.frame.maxY - start.y)
+            stopMagnifying()
+            // A magnified icon can be grabbed outside the dock's own area.
+            dragOffset = CGSize(width: min(max(point.x - panel.frame.minX, 0), panel.frame.width),
+                                height: min(max(point.y - panel.frame.minY, 0), panel.frame.height))
+            dragStart = start
+        }
+        guard let offset = dragOffset else { return }
         panel.setFrameOrigin(NSPoint(x: mouse.x - offset.width, y: mouse.y - offset.height))
     }
 
@@ -196,6 +229,92 @@ final class DockPanelController {
         layout(animated: true)
     }
 
+    // MARK: Magnification
+
+    /// Follows the pointer from when it comes onto the dock until it has left and the icons are back to normal.
+    func startMagnifying() {
+        guard magnifyTimer == nil, store.config.magnifies, !isHidden else { return }
+        lastStep = Date()
+        let timer = Timer(timeInterval: 1 / 60, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.stepMagnification() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        magnifyTimer = timer
+    }
+
+    /// Puts the icons back to normal at once.
+    private func stopMagnifying() {
+        magnifyTimer?.invalidate()
+        magnifyTimer = nil
+        magnifyProgress = 0
+        magnifyPoint = nil
+        magnifiedAreas = []
+        panel.ignoresMouseEvents = isHidden
+        guard magnifier.shape != nil else { return }
+        magnifier.shape = nil
+        panel.setFrame(restFrame, display: true)
+        panel.hasShadow = true
+        panel.invalidateShadow()
+    }
+
+    private func stepMagnification() {
+        let elapsed = Date().timeIntervalSince(lastStep)
+        lastStep = Date()
+        guard store.config.magnifies, !isHidden, let screen = dockScreen else { return stopMagnifying() }
+        let mouse = NSEvent.mouseLocation
+        let isActive = magnifier.shape != nil
+        let isOver = restFrame.contains(mouse) || magnifiedAreas.contains { $0.contains(mouse) }
+        let isPressed = NSEvent.pressedMouseButtons != 0
+        guard !isDragging else { return }
+
+        let oldPoint = magnifyPoint
+        if isMovingDivider && isPressed {
+            magnifyPoint = nil
+        } else if isPressed || folders.isOpen || RunLoop.main.currentMode == .eventTracking || (previews.isOpen && !isOver) {
+            // Keep still for a click, and while something that points at a tile is open.
+        } else {
+            magnifyPoint = isOver ? along(mouse) : nil
+        }
+        // Clicks beside a magnified icon belong to whatever is behind the dock.
+        if isActive && !isPressed && panel.ignoresMouseEvents == isOver { panel.ignoresMouseEvents = !isOver }
+
+        guard isActive || magnifyPoint != nil else {
+            if !isOver { stopMagnifying() }
+            return
+        }
+        // Wait for the dock to arrive if it is still moving.
+        guard isActive || (abs(panel.frame.minX - restFrame.minX) < 1 && abs(panel.frame.minY - restFrame.minY) < 1
+                           && abs(panel.frame.width - restFrame.width) < 1) else { return }
+        let goal: CGFloat = magnifyPoint == nil ? 0 : 1
+        let step = min(elapsed, 0.05) / 0.13
+        let progress = goal > magnifyProgress ? min(magnifyProgress + step, goal) : max(magnifyProgress - step, goal)
+        guard progress != magnifyProgress || magnifyPoint != oldPoint || !isActive else { return }
+        magnifyProgress = progress
+        if let magnifyPoint { lastPoint = magnifyPoint }
+        if goal == 0 && progress == 0 { return stopMagnifying() }
+        magnify(on: screen)
+    }
+
+    /// Measured from the dock's start at rest, which is its left or its top.
+    private func along(_ point: NSPoint) -> CGFloat {
+        store.config.isVertical ? restFrame.maxY - point.y : point.x - restFrame.minX
+    }
+
+    /// Draws the dock for the current progress, in a window with room around it for the icons to grow into.
+    private func magnify(on screen: NSScreen) {
+        let vertical = store.config.isVertical
+        let tiles = host.rootView.restingTiles(length: vertical ? restFrame.height : restFrame.width)
+        let dock = MagnifiedDock(tiles: tiles, at: lastPoint, progress: magnifyProgress, restFrame: restFrame,
+                                 area: screen.visibleFrame, isVertical: vertical, size: host.rootView.size,
+                                 iconSize: store.config.iconSize)
+        // A shadow would have to be worked out again for every step, which is a lot of work for macOS.
+        if panel.hasShadow { panel.hasShadow = false }
+        magnifier.shape = dock.shape
+        if panel.frame != dock.window { panel.setFrame(dock.window, display: false) }
+        host.layoutSubtreeIfNeeded()
+        magnifiedAreas = dock.areas
+    }
+
     // MARK: Auto-hide
 
     /// Reading the pointer position on a timer needs no Accessibility permission.
@@ -213,7 +332,7 @@ final class DockPanelController {
     private func checkMouse() {
         guard store.config.autoHide, !isDragging, let screen = dockScreen else { return }
         let mouse = NSEvent.mouseLocation
-        let shown = shownFrame(size: panel.frame.size, on: screen)
+        let shown = shownFrame(size: restFrame.size, on: screen)
         if isHidden {
             if revealZone(for: shown, on: screen).contains(mouse) {
                 lastInside = Date()
@@ -221,7 +340,7 @@ final class DockPanelController {
             }
         } else if shown.insetBy(dx: -margin * 2, dy: -margin * 2).contains(mouse)
                     || (isMovingDivider && NSEvent.pressedMouseButtons & 1 == 1)
-                    || folders.isOpen || previews.isOpen || RunLoop.main.currentMode == .eventTracking {
+                    || magnifier.shape != nil || folders.isOpen || previews.isOpen || RunLoop.main.currentMode == .eventTracking {
             lastInside = Date()
         } else if Date().timeIntervalSince(lastInside) > 0.6 {
             setHidden(true)
@@ -240,6 +359,7 @@ final class DockPanelController {
     }
 
     private func setHidden(_ hidden: Bool) {
+        if hidden { stopMagnifying() }
         isHidden = hidden
         panel.ignoresMouseEvents = hidden
         layout(animated: true)
