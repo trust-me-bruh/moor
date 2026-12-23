@@ -16,6 +16,8 @@ struct DockItem: Codable, Identifiable, Equatable {
     /// The name and contents of a `.folder`, which groups tiles in the dock and is not a folder on disk.
     var title: String?
     var items: [DockItem]?
+    /// Only for a `.divider`. Nil suits the background.
+    var color: DockColor?
 
     var name: String {
         switch kind {
@@ -193,11 +195,14 @@ final class DockStore: ObservableObject {
         save()
     }
 
+    func setColor(_ color: DockColor?, of divider: DockItem) {
+        updateActive { $0.editList(holding: divider.id) { list, index in list[index].color = color } }
+    }
+
     func setBackground(_ color: DockColor?) { update { $0.background = color } }
 
     var hasCustomBackground: Bool {
-        guard let color = config.background else { return false }
-        return !DockColor.presets.contains { $0.color == color }
+        config.background.map { !DockColor.presets.map(\.color).contains($0) } ?? false
     }
 
     func activate(_ index: Int) {

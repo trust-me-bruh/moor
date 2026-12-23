@@ -33,6 +33,12 @@ struct ItemMenu: View {
         Button(movesVertically ? "Move Down" : "Move Right") { store.move(item, by: 1) }
             .disabled(!store.canMove(item, by: 1))
         Divider()
+        if item.kind == .divider {
+            ColorMenu(title: "Divider Color", presets: DockColor.dividerPresets, current: item.color,
+                      pick: { store.setColor($0, of: item) },
+                      pickCustom: { CustomColorPicker.shared.pickColor(of: item, in: store) })
+            Divider()
+        }
         if item.kind != .divider && !isInFolder {
             Button(movesVertically ? "Add Divider Above" : "Add Divider to the Left") {
                 store.addDivider(.before, item)
