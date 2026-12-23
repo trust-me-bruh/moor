@@ -156,10 +156,14 @@ final class DockStore: ObservableObject {
     private let fileURL: URL
     private var observers: [NSObjectProtocol] = []
 
-    init() {
-        let folder = FileManager.default
+    nonisolated static var defaultFolder: URL {
+        FileManager.default
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Moor", isDirectory: true)
+    }
+
+    /// Tests pass a folder of their own, so they never touch the real settings.
+    init(folder: URL = DockStore.defaultFolder) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         fileURL = folder.appendingPathComponent("config.json")
 

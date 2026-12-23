@@ -1,0 +1,30 @@
+name: Tests
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request stops the check of the one before it, to save paid minutes.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Build and test
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Run the tests
+        run: ./test.sh
+      # Without the certificate from setup-signing.sh, the build is signed for the runner only.
+      - name: Build the app
+        run: ./build.sh
+      - name: Check the app's signature
+        run: codesign --verify --strict build/Moor.app

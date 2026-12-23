@@ -39,7 +39,7 @@ final class DockPanelController {
     private var lastPoint: CGFloat = 0
     private var magnifiedAreas: [NSRect] = []
 
-    private let margin: CGFloat = 8
+    private let margin = DockPlacement.margin
 
     init(store: DockStore) {
         self.store = store
@@ -119,51 +119,19 @@ final class DockPanelController {
         panel.invalidateShadow()
     }
 
-    /// Shrinks the icons when the dock would be longer than the display, as Apple's Dock does.
     private func fittedSize(on screen: NSScreen) -> CGSize {
-        let vertical = store.config.isVertical
-        let area = screen.visibleFrame
-        let room = (vertical ? area.height : area.width) - margin * 2
-        func measure(_ iconSize: CGFloat?) -> CGSize {
+        DockPlacement.fittedSize(in: screen.visibleFrame, isVertical: store.config.isVertical,
+                                 iconSize: store.config.iconSize) { iconSize in
             host.rootView.fittedSize = iconSize
             host.layoutSubtreeIfNeeded()
             return host.fittingSize
         }
-        func length(_ size: CGSize) -> CGFloat { vertical ? size.height : size.width }
-
-        var size = measure(nil)
-        guard length(size) > room else { return size }
-        // Padding and gaps keep their size, so use two measurements to find how much the icons add.
-        let full = store.config.iconSize
-        let half = length(measure(full / 2))
-        let perPoint = (length(size) - half) / (full / 2)
-        var iconSize = perPoint > 0 ? (full / 2 + (room - half) / perPoint).rounded(.down) : full / 2
-        iconSize = max(iconSize, 16)
-        size = measure(iconSize)
-        while length(size) > room, iconSize > 16 {
-            iconSize -= 1
-            size = measure(iconSize)
-        }
-        return size
     }
 
     /// `visibleFrame` leaves out Apple's Dock and the menu bar, so the two docks do not overlap.
     private func shownFrame(size: CGSize, on screen: NSScreen) -> NSRect {
-        let area = screen.visibleFrame
-        if let position = store.config.position {
-            let x = area.minX + area.width * position.x - size.width / 2
-            let y = area.minY + area.height * position.y - size.height / 2
-            return NSRect(x: max(area.minX, min(x, area.maxX - size.width)),
-                          y: max(area.minY, min(y, area.maxY - size.height)),
-                          width: size.width, height: size.height)
-        }
-        let origin: NSPoint
-        switch store.config.edge {
-        case .bottom: origin = NSPoint(x: area.midX - size.width / 2, y: area.minY + margin)
-        case .left: origin = NSPoint(x: area.minX + margin, y: area.midY - size.height / 2)
-        case .right: origin = NSPoint(x: area.maxX - size.width - margin, y: area.midY - size.height / 2)
-        }
-        return NSRect(origin: origin, size: size)
+        DockPlacement.shownFrame(size: size, in: screen.visibleFrame, edge: store.config.edge,
+                                 position: store.config.position)
     }
 
     /// Slides a little toward the edge and fades, so it never crosses onto a neighbouring screen.
