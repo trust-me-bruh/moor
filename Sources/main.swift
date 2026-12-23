@@ -170,25 +170,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func pickSetup(_ sender: NSMenuItem) { store.activate(sender.tag) }
 
-    @objc private func newSetup() {
-        if let name = AppControl.ask("Name the new setup", button: "Create") { store.addSetup(named: name) }
-    }
+    @objc private func newSetup() { SetupPrompt.create(in: store) }
 
-    @objc private func renameSetup() {
-        if let name = AppControl.ask("Rename this setup", value: store.active.name, button: "Rename") {
-            store.renameActive(to: name)
-        }
-    }
+    @objc private func renameSetup() { SetupPrompt.rename(in: store) }
 
-    @objc private func deleteSetup() {
-        let alert = NSAlert()
-        alert.messageText = "Delete “\(store.active.name)”?"
-        alert.informativeText = "This removes the setup from Moor. Your apps and files are not touched."
-        alert.addButton(withTitle: "Delete").hasDestructiveAction = true
-        alert.addButton(withTitle: "Cancel")
-        NSApp.activate(ignoringOtherApps: true)
-        if alert.runModal() == .alertFirstButtonReturn { store.deleteActive() }
-    }
+    @objc private func deleteSetup() { SetupPrompt.delete(from: store) }
 
     @objc private func addFiles() {
         let panel = NSOpenPanel()
