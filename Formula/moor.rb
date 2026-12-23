@@ -3,7 +3,7 @@ class Moor < Formula
   desc "Small second dock that sits next to Apple's Dock"
   homepage "https://github.com/trust-me-bruh/moor"
   # The latest release. Its version comes from the tag.
-  url "https://github.com/trust-me-bruh/moor.git", tag: "v0.6.1"
+  url "https://github.com/trust-me-bruh/moor.git", tag: "v0.7.0"
   license "MIT"
   head "https://github.com/trust-me-bruh/moor.git", branch: "main"
 
