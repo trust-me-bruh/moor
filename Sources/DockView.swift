@@ -14,6 +14,7 @@ struct DockView: View {
     var onDragEnd: () -> Void = {}
     /// Called with true while a divider is being dragged to a new place.
     var onDividerDrag: (Bool) -> Void = { _ in }
+    @Environment(\.colorScheme) private var systemScheme
     @ViewState private var isDropTarget = false
     /// The divider being dragged and where it would land. It is saved when the drag ends.
     @ViewState private var movingDivider: (id: UUID, index: Int)?
@@ -24,6 +25,10 @@ struct DockView: View {
 
     private var size: CGFloat { fittedSize ?? store.config.iconSize }
     private var isVertical: Bool { store.config.isVertical }
+
+    private var background: DockColor? { store.config.background }
+    /// Marks what is being pointed at or dropped on. The accent color could be lost on a chosen background.
+    private var highlight: Color { background == nil ? .accentColor : .primary }
 
     private var shownItems: [DockItem] {
         guard let movingDivider else { return store.active.items }
@@ -66,12 +71,19 @@ struct DockView: View {
         .coordinateSpace(name: "dock")
         .onPreferenceChange(TileFrames.self) { tileFrames = $0 }
         .padding(10)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(isDropTarget ? Color.accentColor : Color.primary.opacity(0.15),
-                              lineWidth: isDropTarget ? 2 : 1)
+        .background {
+            let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+            ZStack {
+                shape.fill(.ultraThinMaterial)
+                if let background { shape.fill(background.color) }
+                shape.strokeBorder(isDropTarget ? highlight : Color.primary.opacity(0.15),
+                                   lineWidth: isDropTarget ? 2 : 1)
+            }
         }
+        // The usual second shade is too faint on a mid-tone color.
+        .foregroundStyle(.primary, background == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary.opacity(0.8)))
+        // Text, dots and dividers go light or dark to suit the color, whatever mode the Mac is in.
+        .environment(\.colorScheme, background.map { $0.isDark ? .dark : .light } ?? systemScheme)
         .dropDestination(for: URL.self) { urls, _ in
             store.add(urls.map(DockItem.from))
             return !urls.isEmpty
@@ -108,6 +120,7 @@ struct DockView: View {
         }
         Button("New Folder…") { FolderPrompt.create(in: store) }
         Button("Add Divider") { store.add([DockItem(kind: .divider)]) }
+        BackgroundMenu(store: store)
         if PreviewAccess.isSupported {
             Toggle("Show Window Previews", isOn: Binding(get: { store.config.showsPreviews },
                                                          set: { _ in store.togglePreviews() }))
@@ -122,7 +135,7 @@ struct DockView: View {
 
     /// Always there and thinner than the user's own dividers, which can be moved past anything but this.
     private var openAppsLine: some View {
-        Color.primary.opacity(0.4)
+        Color.primary.opacity(background == nil ? 0.4 : 0.7)
             .frame(width: isVertical ? size * 0.6 : 1, height: isVertical ? 1 : size * 0.6)
             .padding(isVertical ? .vertical : .horizontal, 6)
             .contentShape(Rectangle())
@@ -159,7 +172,8 @@ struct DockView: View {
         case .folder:
             FolderTile(store: store, folders: folders, folder: item, size: size)
         case .divider:
-            DividerLine(size: size, isVertical: isVertical, isMoving: movingDivider?.id == item.id)
+            DividerLine(size: size, isVertical: isVertical, isMoving: movingDivider?.id == item.id,
+                        isOnColor: background != nil)
                 .gesture(dividerDrag(item))
                 .help("Drag to move this divider")
                 .accessibilityElement()
@@ -185,12 +199,15 @@ struct DividerLine: View {
     let size: CGFloat
     let isVertical: Bool
     var isMoving = false
+    /// Whether the dock has a background color, which can be close to the line's own shade or the accent color.
+    var isOnColor = false
     @Environment(\.colorScheme) private var colorScheme
     @ViewState private var isHovering = false
 
     var body: some View {
         Capsule()
-            .fill(isMoving || isHovering ? Color.accentColor : Color.primary.opacity(0.65))
+            .fill(isMoving || isHovering ? (isOnColor ? Color.primary : .accentColor)
+                                         : Color.primary.opacity(isOnColor ? 0.85 : 0.65))
             // The dock is see-through, so a faint edge in the opposite shade keeps the line clear on any wallpaper.
             .background {
                 Capsule().fill((colorScheme == .dark ? Color.black : Color.white).opacity(0.35)).padding(-1)
