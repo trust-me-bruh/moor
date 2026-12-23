@@ -37,6 +37,9 @@ struct DockView: View {
     private var isVertical: Bool { store.config.isVertical }
 
     private var background: DockColor? { store.config.background }
+    private var transparency: Double { store.config.transparency ?? 0 }
+    /// Whether lines and text need to be stronger than on the frosted background.
+    private var needsContrast: Bool { background != nil || transparency > 0 }
     /// Marks what is being pointed at or dropped on. The accent color could be lost on a chosen background.
     private var highlight: Color { background == nil ? .accentColor : .primary }
 
@@ -139,8 +142,7 @@ struct DockView: View {
         .background(alignment: nearSide) {
             let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
             ZStack {
-                shape.fill(.ultraThinMaterial)
-                if let background { shape.fill(background.color) }
+                DockBackground(shape: shape, color: background, transparency: transparency)
                 shape.strokeBorder(isDropTarget ? highlight : Color.primary.opacity(0.15),
                                    lineWidth: isDropTarget ? 2 : 1)
             }
@@ -148,9 +150,10 @@ struct DockView: View {
             .frame(width: isVertical ? thickness : nil, height: isVertical ? nil : thickness)
         }
         // The usual second shade is too faint on a mid-tone color.
-        .foregroundStyle(.primary, background == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary.opacity(0.8)))
+        .foregroundStyle(.primary, !needsContrast ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary.opacity(transparency > 0 ? 1 : 0.8)))
         // Text, dots and dividers go light or dark to suit the color, whatever mode the Mac is in.
         .environment(\.colorScheme, background.map { $0.isDark ? .dark : .light } ?? systemScheme)
+        .environment(\.edgeStrength, min(transparency * 1.8, 0.9))
         .dropDestination(for: URL.self) { urls, _ in
             store.add(urls.map(DockItem.from))
             return !urls.isEmpty
@@ -173,6 +176,7 @@ struct DockView: View {
             Image(systemName: "ellipsis")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.secondary)
+                .edged()
                 .rotationEffect(.degrees(isVertical ? 0 : 90))
                 .frame(width: isVertical ? size : Self.menuButtonLength, height: isVertical ? Self.menuButtonLength : size)
                 .contentShape(Rectangle())
@@ -193,7 +197,7 @@ struct DockView: View {
         Button("Add Divider") { store.add([DockItem(kind: .divider)]) }
         Toggle("Magnify Icons", isOn: Binding(get: { store.config.magnifies },
                                               set: { isOn in store.update { $0.magnification = isOn } }))
-        BackgroundMenu(store: store)
+        LookMenus(store: store)
         if PreviewAccess.isSupported {
             Toggle("Show Window Previews", isOn: Binding(get: { store.config.showsPreviews },
                                                          set: { _ in store.togglePreviews() }))
@@ -209,8 +213,9 @@ struct DockView: View {
 
     /// Always there and thinner than the user's own dividers, which can be moved past anything but this.
     private var openAppsLine: some View {
-        Color.primary.opacity(background == nil ? 0.4 : 0.7)
+        Color.primary.opacity(needsContrast ? 0.7 : 0.4)
             .frame(width: isVertical ? size * 0.6 : 1, height: isVertical ? 1 : size * 0.6)
+            .edged()
             .padding(isVertical ? .vertical : .horizontal, 6)
             .contentShape(Rectangle())
             .help("Open apps")
@@ -249,7 +254,8 @@ struct DockView: View {
             FolderTile(store: store, folders: folders, folder: item, size: shownSize)
         case .divider:
             DividerLine(size: size, isVertical: isVertical, isMoving: movingDivider?.id == item.id,
-                        isOnColor: background != nil)
+                        isStrong: needsContrast,
+                        highlight: highlight, color: item.color)
                 .gesture(dividerDrag(item))
                 .help("Drag to move this divider")
                 .accessibilityElement()
@@ -275,21 +281,29 @@ struct DividerLine: View {
     let size: CGFloat
     let isVertical: Bool
     var isMoving = false
-    /// Whether the dock has a background color, which can be close to the line's own shade or the accent color.
-    var isOnColor = false
+    /// For a background that can be close to the line's own shade.
+    var isStrong = false
+    var highlight = Color.accentColor
+    /// Set when one was picked for this divider, which also makes it thicker.
+    var color: DockColor?
     @Environment(\.colorScheme) private var colorScheme
     @ViewState private var isHovering = false
 
     var body: some View {
+        let thickness: CGFloat = color == nil ? 2 : 4
         Capsule()
-            .fill(isMoving || isHovering ? (isOnColor ? Color.primary : .accentColor)
-                                         : Color.primary.opacity(isOnColor ? 0.85 : 0.65))
+            .fill(isMoving || isHovering ? highlight
+                                         : color?.color ?? Color.primary.opacity(isStrong ? 0.85 : 0.65))
             // The dock is see-through, so a faint edge in the opposite shade keeps the line clear on any wallpaper.
             .background {
-                Capsule().fill((colorScheme == .dark ? Color.black : Color.white).opacity(0.35)).padding(-1)
+                // A picked color can match the background, so its edge is stronger and goes by the color itself.
+                let isLight = color.map { !$0.isDark } ?? (colorScheme == .dark)
+                Capsule().fill((isLight ? Color.black : Color.white).opacity(color == nil ? 0.35 : 0.6)).padding(-1)
             }
-            .frame(width: isVertical ? size * 0.8 : 2, height: isVertical ? 2 : size * 0.8)
-            .padding(isVertical ? .vertical : .horizontal, 6)
+            .frame(width: isVertical ? size * 0.8 : thickness, height: isVertical ? thickness : size * 0.8)
+            .edged()
+            // Takes the same room whatever the thickness.
+            .padding(isVertical ? .vertical : .horizontal, 7 - thickness / 2)
             // As wide as the icons and reaching into the gaps beside it, so a thin line is easy to grab.
             .frame(width: isVertical ? size : nil, height: isVertical ? nil : size)
             .contentShape(Rectangle().inset(by: -4))
@@ -323,6 +337,7 @@ struct IconTile: View {
                 Circle()
                     .fill(Color.primary.opacity(isRunning ? 0.7 : 0))
                     .frame(width: Self.dotSize, height: Self.dotSize)
+                    .edged()
             }
             .contentShape(Rectangle())
         }
@@ -387,6 +402,7 @@ private struct ClockTile: View {
                     .foregroundStyle(.secondary)
             }
             .lineLimit(1)
+            .edged()
             .fixedSize()
             .frame(minWidth: size, minHeight: size)
             .contentShape(Rectangle())
@@ -415,6 +431,7 @@ private struct BatteryTile: View {
                         .font(.system(size: size * 0.26, weight: .semibold, design: .rounded))
                 }
             }
+            .edged()
             .frame(width: size * 0.8, height: size * 0.8)
             .frame(width: size, height: size)
             .contentShape(Rectangle())

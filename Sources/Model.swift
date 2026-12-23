@@ -16,6 +16,8 @@ struct DockItem: Codable, Identifiable, Equatable {
     /// The name and contents of a `.folder`, which groups tiles in the dock and is not a folder on disk.
     var title: String?
     var items: [DockItem]?
+    /// Only for a `.divider`. Nil suits the background.
+    var color: DockColor?
 
     var name: String {
         switch kind {
@@ -111,8 +113,16 @@ struct DockConfig: Codable, Equatable {
     var windowPreviews: Bool?
     /// On unless turned off.
     var magnification: Bool?
-    /// See-through when nil.
+    /// Frosted when nil.
     var background: DockColor?
+    /// How much of the background is taken away, from 0 to 1. Optional so settings from earlier versions still load.
+    var transparency: Double?
+
+    static let sizes: [(name: String, iconSize: Double)] = [("Small", 36), ("Medium", 48), ("Large", 64)]
+    /// Never fully clear, because the dock still needs an edge and something to drag it by.
+    static let transparencies: [(name: String, value: Double)] = [
+        ("None", 0), ("25%", 0.25), ("50%", 0.5), ("75%", 0.75),
+    ]
 
     var magnifies: Bool { magnification ?? true }
     var showsPreviews: Bool { windowPreviews ?? false }
@@ -188,11 +198,14 @@ final class DockStore: ObservableObject {
         save()
     }
 
+    func setColor(_ color: DockColor?, of divider: DockItem) {
+        updateActive { $0.editList(holding: divider.id) { list, index in list[index].color = color } }
+    }
+
     func setBackground(_ color: DockColor?) { update { $0.background = color } }
 
     var hasCustomBackground: Bool {
-        guard let color = config.background else { return false }
-        return !DockColor.presets.contains { $0.color == color }
+        config.background.map { !DockColor.presets.map(\.color).contains($0) } ?? false
     }
 
     func activate(_ index: Int) {
