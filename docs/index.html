@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Moor for Mac</title>
+<meta name="description" content="Moor is a small, free second dock for macOS. Drag it anywhere, stand it upright, and fill it with apps, folders, files and links.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;
+--sky:light-dark(#bfeafa,#0b2344);--sky2:light-dark(#8fd8f2,#164a78);--far:light-dark(#5fc3e2,#13507f);--mid:light-dark(#2aa0cd,#0e3f6b);
+--deep:light-dark(#0b4c86,#07284c);--deep2:light-dark(#08386a,#051d39);
+--ink:light-dark(#062a4d,#eaf6fd);--page:light-dark(#fff,#081a30);--red:#c9301c;--soft:light-dark(#dff4fc,#0d2947);--line:light-dark(#06294d33,#eaf6fd38);
+--glass:light-dark(#ffffff8c,#1a2838a6);--menu:light-dark(#f4f8fbf2,#22303ff5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--page);color:var(--ink);font:17px/1.55 Overpass,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul,dl,dd,pre,figure{margin:0;padding:0}
+h1,h2{font-weight:800;line-height:1.05;letter-spacing:-.02em;text-wrap:balance}
+h1{font-size:clamp(36px,5.2vw,60px);max-width:12em}
+h2{font-size:clamp(30px,3.6vw,44px)}
+h3{font-size:19px;font-weight:800;line-height:1.25}
+a{color:inherit;text-underline-offset:3px}
+:focus-visible{outline:3px solid #ffb200;outline-offset:3px}
+.pad{padding-inline:max(5vw,16px)}
+.in{max-width:1240px;margin-inline:auto}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:4px 22px 0;border-radius:12px;font-weight:800;text-decoration:none;border:0;font-family:inherit;font-size:17px;cursor:pointer}
+.red{background:var(--red);color:#fff}.red:hover{background:#ad2413}
+.plain{background:light-dark(#fff,#eaf6fd);color:#062a4d}.plain:hover{background:#d5eefa}
+
+/* First screen */
+#top{position:relative;height:max(100svh,660px);max-height:920px;overflow:hidden;background:linear-gradient(var(--sky),var(--sky2) 62%)}
+#scene{position:absolute;inset:0;width:100%;height:100%}
+#top nav{position:relative;display:flex;align-items:center;gap:26px;padding-block:18px;font-weight:600}
+#top nav b{display:flex;align-items:center;gap:8px;font-size:24px;font-weight:800;margin-right:auto}
+#top nav b span,nav a{padding-top:4px}
+#top nav img{width:46px;height:46px}
+nav a{text-decoration:none;min-height:44px;display:flex;align-items:center}nav a:hover{text-decoration:underline}
+.say{position:relative;padding-top:clamp(14px,4.5vh,52px)}
+.say p{max-width:31em;margin:18px 0 24px;font-size:19px}
+.acts{display:flex;flex-wrap:wrap;gap:12px}
+.hint{position:absolute;bottom:20px;left:0;right:0;text-align:center;color:#fff;font-size:16px;pointer-events:none}
+#again{position:absolute;left:50%;bottom:120px;transform:translateX(-50%)}
+#bob{transform-box:fill-box;transform-origin:50% 80%;animation:bob 6s ease-in-out infinite alternate}
+@keyframes bob{from{transform:rotate(-3deg)}to{transform:translateY(10px) rotate(4deg)}}
+
+/* The dock */
+.dock{position:absolute;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;font-family:-apple-system,BlinkMacSystemFont,Inter,"Helvetica Neue",sans-serif;z-index:3;transition:opacity .25s}
+.dock.drag{cursor:grabbing}
+.bg,.bg i{position:absolute;inset:0;border-radius:20px}
+.bg{box-shadow:0 8px 26px #00183040}
+.bg .fr{background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5)}
+.bg .ed{border:1px solid color-mix(in srgb,var(--fg) 18%,transparent)}
+.tile{position:absolute;padding:0;border:0;background:none;color:var(--fg);font:inherit;cursor:inherit;display:block;border-radius:22%}
+.tile svg{width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 1px 2px #0004)}
+.tile.on::after{content:"";position:absolute;width:4px;height:4px;border-radius:4px;background:var(--fg);opacity:.75;left:calc(50% - 2px);bottom:-7px}
+.fold{border-radius:22%;background:color-mix(in srgb,var(--fg) 14%,transparent);border:1px solid color-mix(in srgb,var(--fg) 28%,transparent);width:100%;height:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:7%;padding:11%;align-content:start}
+.tile .fold svg{height:auto;aspect-ratio:1;filter:none}
+.up .more svg{transform:rotate(90deg)}
+.div{cursor:ew-resize}.up .div{cursor:ns-resize}
+.div::before{content:"";position:absolute;inset:10% calc(50% - var(--t)/2);border-radius:9px;background:var(--c,color-mix(in srgb,var(--fg) 75%,transparent));box-shadow:0 0 0 1px color-mix(in srgb,var(--bgk) 40%,transparent)}
+.up .div::before{inset:calc(50% - var(--t)/2) 10%}
+.div:hover::before,.div.mv::before{background:var(--c,var(--fg));box-shadow:0 0 0 2px color-mix(in srgb,var(--fg) 40%,transparent)}
+.ck{display:grid;place-content:center;text-align:center;line-height:1.15;white-space:nowrap}
+.ck b{font-weight:600;font-variant-numeric:tabular-nums}.ck span{opacity:.75}
+.bt b{position:absolute;inset:0;display:grid;place-content:center;font-weight:600}
+.more{cursor:pointer}.more svg{filter:none}.more:hover{background:color-mix(in srgb,var(--fg) 14%,transparent)}
+.ptr{position:absolute;width:26px;pointer-events:none;z-index:4;filter:drop-shadow(0 2px 2px #0006)}
+.pop{position:absolute;z-index:9;background:var(--menu);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px #0018304d;font:15px/1.3 -apple-system,BlinkMacSystemFont,Inter,"Helvetica Neue",sans-serif;-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
+.menu{padding:6px;width:236px;max-height:430px;overflow-y:auto}
+.menu button,.menu a{display:flex;align-items:center;gap:8px;width:100%;min-height:30px;padding:4px 8px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer}
+@media(pointer:coarse){.menu button,.menu a{min-height:42px}}
+.menu button:hover,.menu a:hover,.menu button:focus-visible{background:#0a64d8;color:#fff}
+.menu .s{padding-left:16px}.menu .k{width:12px;flex:none}.menu .r{margin-left:auto}
+.menu hr{border:0;border-top:1px solid var(--line);margin:5px 8px}.menu small{display:block;padding:5px 8px;opacity:.65;font-size:13px}
+.dotc{width:14px;height:14px;border-radius:9px;border:1px solid #8889;flex:none}
+.fo{padding:14px;text-align:center}.fo b{display:block;margin-bottom:10px;font-weight:600}
+.fo div{display:grid;gap:10px 6px;grid-template-columns:repeat(var(--n),72px)}.fo figure{font-size:13px}.fo svg{width:48px;height:48px;display:block;margin:0 auto 3px}
+
+/* Panels */
+.quad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.quad section{padding:clamp(34px,4.6vw,68px) max(5vw,16px);display:flex;flex-direction:column}
+.quad section:nth-child(odd){padding-left:max(5vw,16px,(100vw - 1240px)/2)}
+.quad p{margin-top:14px;max-width:33em}
+.qred{background:var(--red);color:#fff}.qdeep{background:var(--deep);color:#fff}.qsky{background:var(--soft)}
+.stage{position:relative;margin-top:auto;height:300px}
+.keys{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.keys button{min-height:44px;border:2px solid var(--line);border-radius:10px;background:none;color:inherit;font:600 16px Overpass,sans-serif;padding:4px 14px 0;cursor:pointer}
+.keys button[aria-pressed=true]{background:var(--ink);color:var(--page);border-color:var(--ink)}
+.keys kbd{font:inherit;opacity:.7;margin-right:6px}
+.wins{display:flex;gap:4px;padding:10px;left:50%;transform:translateX(-50%);top:16px}
+.wins figure{padding:6px;border-radius:9px;font-size:13px;text-align:center}.wins figure:first-child{background:#0a64d833}
+.wins svg{display:block;width:clamp(112px,13vw,164px);height:auto;border-radius:5px;margin-bottom:5px}
+
+.paint{background:var(--deep2);color:#fff;padding-block:clamp(36px,5vw,72px)}
+.paint .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px 56px;align-items:center}
+.paint p{margin-top:14px}
+.sw{display:grid;grid-template-columns:repeat(5,44px);gap:10px 14px;margin-top:22px}
+.sw button{width:44px;height:44px;border-radius:50%;border:2px solid #ffffff80;cursor:pointer;padding:0}
+.sw button[aria-pressed=true]{outline:3px solid #fff;outline-offset:3px}
+.tr{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:center}.tr span{padding-top:4px;margin-right:4px}
+.tr button{min-height:44px;min-width:58px;border:2px solid #ffffff60;border-radius:10px;background:none;color:#fff;font:600 16px Overpass,sans-serif;padding:4px 10px 0;cursor:pointer}
+.tr button[aria-pressed=true]{background:#fff;color:#062a4d}
+.paint .stage{height:320px;margin:0;border-radius:18px;overflow:hidden;background:linear-gradient(#f9b37a,#f07a5e 45%,#b2456a 46%,#6d2f66)}
+.paint .stage>svg{position:absolute;inset:0;width:100%;height:100%}
+
+.also{padding-block:clamp(40px,5.5vw,80px)}
+.also dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px 44px;margin-top:32px}
+.also dt{font-weight:800;font-size:19px;border-top:3px solid var(--red);padding-top:14px}
+.also dd{margin-top:4px}
+.perm{background:var(--soft);padding-block:clamp(40px,5vw,72px)}
+.perm .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px 56px}
+.perm div p+p{margin-top:12px}
+#install{background:var(--red);color:#fff;padding-block:clamp(40px,5.5vw,80px)}
+.ways{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:36px 48px;margin-top:30px}
+.ways>div{display:flex;flex-direction:column}
+.ways p{margin:6px 0 14px}
+.code{position:relative;background:#062a4d;border-radius:14px;flex:1}
+pre{overflow-x:auto;padding:64px 20px 20px;font:15px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace}
+.code button{position:absolute;right:12px;top:12px;min-height:44px;padding:4px 16px 0;border:0;border-radius:9px;background:#fff;color:#062a4d;font:800 15px Overpass,sans-serif;cursor:pointer}
+.req{margin-top:28px;max-width:44em}
+footer{background:var(--deep2);color:#fff;padding-block:34px}
+footer .in{display:flex;flex-wrap:wrap;gap:6px 28px;align-items:center}
+footer b{display:flex;align-items:center;gap:10px;margin-right:auto;font-size:20px}footer img{width:44px}
+footer a{min-height:44px;display:flex;align-items:center}
+@media(max-width:860px){.quad,.paint .in,.perm .in,.ways{grid-template-columns:minmax(0,1fr)}.also dl{grid-template-columns:repeat(2,minmax(0,1fr))}.stage{margin-top:24px;height:270px}#s1{height:316px}.paint .stage{margin-top:0}}
+@media(max-width:560px){.also dl{grid-template-columns:minmax(0,1fr);gap:22px}#top nav{gap:16px}#top nav .x{display:none}.say p{font-size:17px;margin:12px 0 18px}#top{height:max(100svh,740px);max-height:800px}#scene{top:auto;height:56%}}
+@media(prefers-reduced-motion:reduce){#bob{animation:none}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="g1" x2="0" y2="1"><stop stop-color="#38c6f4"/><stop offset="1" stop-color="#0b6fd0"/></linearGradient>
+<linearGradient id="g2" x2="0" y2="1"><stop stop-color="#ff7d9c"/><stop offset="1" stop-color="#e02455"/></linearGradient>
+<linearGradient id="g3" x2="0" y2="1"><stop stop-color="#62e08a"/><stop offset="1" stop-color="#149a50"/></linearGradient>
+<linearGradient id="g4" x2="0" y2="1"><stop stop-color="#a98bff"/><stop offset="1" stop-color="#5b36c9"/></linearGradient>
+<linearGradient id="g5" x2="0" y2="1"><stop stop-color="#ffc05a"/><stop offset="1" stop-color="#f0801a"/></linearGradient>
+<linearGradient id="g6" x2="0" y2="1"><stop stop-color="#4a5566"/><stop offset="1" stop-color="#161c26"/></linearGradient>
+<symbol id="web" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="url(#g1)"/><g fill="none" stroke="#fff" stroke-width="3.4"><circle cx="32" cy="32" r="19"/><ellipse cx="32" cy="32" rx="8.5" ry="19"/><path d="M13 32h38M16 22.500h32M16 41.500h32"/></g></symbol>
+<symbol id="note" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#fffdf4"/><path d="M0 18V15A15 15 0 0 1 15 0H49A15 15 0 0 1 64 15V18Z" fill="#ffc629"/><path d="M13 30h38M13 40h38M13 50h24" stroke="#b9b4a4" stroke-width="3" stroke-linecap="round"/></symbol>
+<symbol id="mail" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="url(#g2)"/><rect x="11" y="18" width="42" height="29" rx="5" fill="#fff"/><path d="M13 21l19 15 19-15" fill="none" stroke="#e02455" stroke-width="3.500" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+<symbol id="chat" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="url(#g3)"/><path d="M32 14c12 0 21 7.500 21 17S44 48 32 48c-2.600 0-5-.4-7.300-1L15 52l2.600-9C13.500 40 11 35.800 11 31c0-9.500 9-17 21-17Z" fill="#fff"/><g fill="#149a50"><circle cx="23" cy="31" r="3"/><circle cx="32" cy="31" r="3"/><circle cx="41" cy="31" r="3"/></g></symbol>
+<symbol id="tune" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="url(#g4)"/><path d="M25 45V19l22-5v26" fill="none" stroke="#fff" stroke-width="4.500" stroke-linejoin="round"/><ellipse cx="19.500" cy="45.500" rx="7" ry="5.500" fill="#fff"/><ellipse cx="41.500" cy="40.500" rx="7" ry="5.500" fill="#fff"/></symbol>
+<symbol id="cal" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#fff"/><path d="M0 19V15A15 15 0 0 1 15 0H49A15 15 0 0 1 64 15V19Z" fill="#e23b2a"/><g fill="#3b4656"><rect x="12" y="27" width="9" height="9" rx="2"/><rect x="27.500" y="27" width="9" height="9" rx="2"/><rect x="43" y="27" width="9" height="9" rx="2"/><rect x="12" y="43" width="9" height="9" rx="2"/><rect x="27.500" y="43" width="9" height="9" rx="2" fill="#e23b2a"/></g></symbol>
+<symbol id="term" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="url(#g6)"/><path d="M15 21l12 11-12 11M32 45h17" fill="none" stroke="#fff" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="pic" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#d6f0fb"/><circle cx="45" cy="19" r="7" fill="#ffb52b"/><path d="M0 44l18-19 17 18 9-9 20 17A15 15 0 0 1 49 64H15A15 15 0 0 1 0 49Z" fill="#2f8f6b"/><path d="M0 44l18-19 17 18-14 21h-6A15 15 0 0 1 0 49Z" fill="#1f6d57"/></symbol>
+<symbol id="map" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#bfe6b4"/><path d="M0 40L64 14V30L0 56Z" fill="#fff"/><path d="M36 0h12L30 64H18Z" fill="#ffd257"/><path d="M41 14c7 0 12 5 12 11.500C53 34 41 46 41 46S29 34 29 25.500C29 19 34 14 41 14Z" fill="#e23b2a"/><circle cx="41" cy="26" r="4.500" fill="#fff"/></symbol>
+<symbol id="calc" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="url(#g6)"/><rect x="13" y="11" width="38" height="13" rx="3" fill="#b9d8c4"/><g fill="#fff"><circle cx="18" cy="34" r="4"/><circle cx="32" cy="34" r="4"/><circle cx="18" cy="48" r="4"/><circle cx="32" cy="48" r="4"/></g><circle cx="46" cy="34" r="4" fill="#ff9d2e"/><circle cx="46" cy="48" r="4" fill="#ff9d2e"/></symbol>
+<symbol id="draw" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="url(#g5)"/><path d="M14 50l3-12L42 13l9 9L26 47Z" fill="#fff"/><path d="M14 50l3-12 9 9Z" fill="#7a3a05"/></symbol>
+<symbol id="book" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="url(#g5)"/><path d="M32 20c-5-4-12-5-20-4v30c8-1 15 0 20 4 5-4 12-5 20-4V16c-8-1-15 0-20 4Z" fill="#fff"/><path d="M32 20v30" stroke="#f0801a" stroke-width="3"/></symbol>
+<symbol id="link" viewBox="0 0 64 64"><rect x="5" y="5" width="54" height="54" rx="13" fill="#0a7aff"/><path d="M28 36l8-8M25 31l-4 4a7.800 7.800 0 0 0 11 11l4-4M39 33l4-4a7.800 7.800 0 0 0-11-11l-4 4" fill="none" stroke="#fff" stroke-width="4.500" stroke-linecap="round"/></symbol>
+<symbol id="dir" viewBox="0 0 64 64"><path d="M4 17a6 6 0 0 1 6-6h14l6 7h24a6 6 0 0 1 6 6v24a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6Z" fill="#3a9ee0"/><path d="M4 26a5 5 0 0 1 5-5h46a5 5 0 0 1 5 5v22a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6Z" fill="#74c8f5"/></symbol>
+</defs></svg>
+
+<header id="top" class="pad">
+<svg id="scene" viewBox="0 0 1400 900" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+<defs>
+<radialGradient id="ball" cx=".35" cy=".28" r=".85"><stop stop-color="#ff8b6b"/><stop offset=".5" stop-color="#f4492f"/><stop offset="1" stop-color="#a81f14"/></radialGradient>
+<radialGradient id="belt" cx=".35" cy=".28" r=".85"><stop stop-color="#fff"/><stop offset="1" stop-color="#c3d2e2"/></radialGradient>
+<clipPath id="bc"><circle cx="512" cy="560" r="226"/></clipPath>
+<linearGradient id="near" x2="0" y2="1"><stop style="stop-color:var(--mid)"/><stop offset="1" style="stop-color:var(--deep)"/></linearGradient>
+</defs>
+<g fill="light-dark(#fff,#2b5f8c)" opacity=".7"><path d="M650 150q18-34 58-24 26-38 72-14 44-8 50 38Z"/><path d="M1160 210q14-26 44-18 20-30 56-10 34-6 40 28Z"/></g>
+<path d="M380 560q90-70 190-58t170 10 150-48 210 34 300-28v110H380Z" style="fill:var(--far)" opacity=".55"/>
+<g><path d="M716 512l5-74h18l5 74Z" fill="#fff"/><path d="M719.500 462h21l1.300 18h-23.600Z" fill="#f4492f"/><path d="M718 438h24v-5h-24ZM723 433v-15h14v15ZM720 418l10-12 10 12Z" fill="#33425f"/></g>
+<path d="M0 548Q58 532 117 548T234 548T351 548T468 548T585 548T702 548T819 548T936 548T1053 548T1170 548T1287 548T1404 548V900H0Z" style="fill:var(--far)"/>
+<path d="M0 612Q85 588 170 612T340 612T510 612T680 612T850 612T1020 612T1190 612T1360 612T1530 612V900H0Z" style="fill:var(--mid)" opacity=".75"/>
+<g transform="translate(772 180)"><g id="bob"><g transform="rotate(12 512 600) translate(-46 -20) scale(.94)">
+<circle cx="512" cy="272" r="52" fill="none" stroke="#33425f" stroke-width="28"/><rect x="452" y="316" width="120" height="50" rx="18" fill="#33425f"/><circle cx="512" cy="560" r="226" fill="url(#ball)"/>
+<g clip-path="url(#bc)"><path d="M250 520Q512 600 774 520V640Q512 720 250 640Z" fill="url(#belt)"/></g><ellipse cx="426" cy="432" rx="62" ry="34" fill="#fff" opacity=".45" transform="rotate(-32 426 432)"/></g></g></g>
+<path d="M0 716Q105 680 210 716T420 716T630 716T840 716T1050 716T1260 716T1470 716V900H0Z" fill="url(#near)"/>
+<path d="M0 716Q105 680 210 716T420 716T630 716T840 716T1050 716T1260 716T1470 716" fill="none" stroke="#c9f3ff" stroke-opacity=".75" stroke-width="6"/>
+</svg>
+<div class="in">
+<nav aria-label="Main"><b><img src="icon.svg" alt=""><span>Moor</span></b><a class="x" href="#features">Features</a><a href="#install">Install</a><a href="https://github.com/trust-me-bruh/moor">GitHub</a></nav>
+<div class="say"><h1>A second dock you can put anywhere on your Mac</h1>
+<p>Moor is small, free and open source. It sits next to Apple’s Dock and holds the apps, folders, files and links you choose.</p>
+<div class="acts"><a class="btn red" href="#install">Install Moor</a><a class="btn plain" href="https://github.com/trust-me-bruh/moor">See the code</a></div></div>
+</div>
+<button id="again" class="btn plain" hidden>Open Moor again</button>
+<p class="hint">Try it here: drag the dock, or click its three dots.</p>
+</header>
+
+<main>
+<div class="quad" id="features">
+<section class="qdeep"><h2>Tidy apps into folders</h2><p>Drop apps onto a folder and click it to open them. These folders live only in the dock, so nothing on your disk moves.</p><div class="stage" id="s1"></div></section>
+<section class="qred"><h2>See a window before you switch</h2><p>Rest the pointer on an open app to see its windows, then click the one you want. Previews are off until you turn them on.</p>
+<div class="stage" id="s2"><div class="pop wins" role="img" aria-label="Drawing of two window previews above the dock">
+<figure><svg viewBox="0 0 160 100"><path fill="#fff" d="M0 0h160v100H0z"/><path fill="#d9e2ea" d="M0 0h160v13H0z"/><path fill="#8fd8f2" d="M0 13h160v42H0z"/><path fill="#1c9ccc" d="M0 44q20-8 40 0t40 0 40 0 40 0v18H0z"/><path stroke="#b8c4cf" stroke-width="4" d="M12 74h88M12 85h62"/></svg>Harbor guide</figure>
+<figure><svg viewBox="0 0 160 100"><path fill="#fff" d="M0 0h160v100H0z"/><path fill="#d9e2ea" d="M0 0h160v13H0z"/><path fill="#ffd257" d="M12 24h40v28H12z"/><path fill="#f4492f" d="M60 24h40v28H60z"/><path fill="#2f8f6b" d="M108 24h40v28h-40z"/><path stroke="#b8c4cf" stroke-width="4" d="M12 66h136M12 77h110M12 88h124"/></svg>Paint colors</figure></div></div></section>
+<section class="qsky"><h2>Keep a different dock for each kind of day</h2><p>Save as many setups as you like, and switch between the first nine from the keyboard.</p><div class="keys" id="keys"></div><div class="stage" id="s3" style="height:150px"></div></section>
+<section style="background:var(--page)"><h2>Mark out groups with dividers</h2><p>Drag a divider to move it, and give each one its own color. Apps that are open but not in your dock gather after a line at the end.</p><div class="stage" id="s4" style="height:150px"></div></section>
+</div>
+
+<section class="paint pad"><div class="in"><div><h2>Paint it, or let the wallpaper through</h2><p>Pick one of ten colors or mix your own. Icons stay solid at every transparency, and the text turns light or dark to stay readable.</p>
+<div class="sw" id="sw"></div><div class="tr" id="tr"><span>Transparency</span></div></div>
+<div class="stage" id="s5"><svg viewBox="0 0 600 320" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="420" cy="118" r="46" fill="#ffe3a3"/><path d="M0 160l70-46 60 34 90-70 80 74 70-30 90 44 80-34 60 28v90H0Z" fill="#8c3563"/><path d="M0 200q60-14 120 0t120 0 120 0 120 0 120 0v120H0Z" fill="#4c2358"/><path d="M340 214h160M372 232h96M392 250h56" stroke="#ffd08a" stroke-width="5" stroke-linecap="round" opacity=".7"/></svg></div></div></section>
+
+<section class="also pad"><div class="in"><h2>The rest of what it does</h2><dl>
+<div><dt>Icons that grow</dt><dd>Magnification like Apple’s, with an off switch.</dd></div>
+<div><dt>Upright or flat</dt><dd>Vertical or horizontal on any edge, or floating in the open, on any display.</dd></div>
+<div><dt>Three sizes</dt><dd>Small, medium or large. Icons shrink if the dock would not fit.</dd></div>
+<div><dt>Files and links</dt><dd>Drop in anything you open often, including documents and websites.</dd></div>
+<div><dt>Clock and battery</dt><dd>Add either one to the dock as a tile.</dd></div>
+<div><dt>Quit from the dock</dt><dd>Right-click an open app. On macOS 15 or later, hold Option to force quit.</dd></div>
+<div><dt>Out of the way</dt><dd>Hide the dock automatically until you need it.</dd></div>
+<div><dt>Menu bar icon</dt><dd>Moor’s settings live there, and the ones you use most are also behind the dock’s three dots.</dd></div>
+<div><dt>Settings you can read</dt><dd>Everything is saved in one plain JSON file on your Mac.</dd></div>
+</dl></div></section>
+
+<section class="perm pad"><div class="in"><h2>It asks for nothing to get started</h2><div><p>Moor needs no special permissions. Only window previews do, and only if you turn them on: Screen Recording to see the windows, and Accessibility to open the exact one you click.</p><p>Preview pictures are taken only while a preview is on screen. They stay in memory and are never saved or sent anywhere.</p></div></div></section>
+
+<section id="install" class="pad"><div class="in"><h2>Install Moor</h2><div class="ways">
+<div><h3>With Homebrew</h3><p>Homebrew downloads Moor and builds it on your Mac.</p><div class="code"><button>Copy</button><pre tabindex="0">brew tap trust-me-bruh/moor https://github.com/trust-me-bruh/moor
+brew install --HEAD trust-me-bruh/moor/moor
+open "$(brew --prefix moor)/Moor.app"</pre></div></div>
+<div><h3>From the source</h3><p>Build it yourself with Apple’s free Command Line Tools.</p><div class="code"><button>Copy</button><pre tabindex="0">git clone https://github.com/trust-me-bruh/moor.git
+cd moor
+./build.sh
+open build/Moor.app</pre></div></div></div>
+<p class="req">Moor needs macOS 13 or later, and window previews need macOS 14. If you don’t have the Command Line Tools yet, run <code>xcode-select --install</code> first.</p></div></section>
+</main>
+<footer class="pad"><div class="in"><b><img src="icon.svg" alt=""><span>Moor</span></b><a href="https://github.com/trust-me-bruh/moor">GitHub</a><a href="https://github.com/sponsors/trust-me-bruh">Sponsor Moor</a><a href="https://github.com/trust-me-bruh/moor/blob/main/LICENSE">MIT license</a></div></footer>
+
+<script>
+{
+const $=i=>document.getElementById(i),GAP=8,PAD=10;
+const COLORS=[['Black','#1C1C1E'],['Gray','#6E6E73'],['White','#F5F5F7'],['Red','#B3362F'],['Orange','#E08A2E'],['Yellow','#F2CF5B'],['Green','#3B7D52'],['Blue','#2B5C9E'],['Purple','#6A4A9C'],['Pink','#E59AB5']];
+const LINES=[['Red','#FF453A'],['Orange','#FF9F0A'],['Yellow','#FFD60A'],['Green','#30D158'],['Blue','#0A84FF'],['Purple','#BF5AF2'],['Pink','#FF6FA5'],['White','#FFFFFF'],['Black','#000000']];
+const SIZES=[['Small',36],['Medium',48],['Large',64]],CLEAR=[['None',0],['25%',.25],['50%',.5],['75%',.75]];
+const NAMES={web:'Browser',note:'Notes',mail:'Mail',chat:'Chat',tune:'Music',cal:'Calendar',term:'Terminal',pic:'Photos',map:'Maps',calc:'Calculator',draw:'Sketches',book:'Books',link:'Website',dir:'Documents'};
+const icon=n=>`<svg aria-hidden="true"><use href="#${n}"/></svg>`;
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+// Same rule as Moor: light text on dark colors.
+const isDark=h=>{const l=i=>{const v=parseInt(h.slice(i,i+2),16)/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4};return .2126*l(1)+.7152*l(3)+.0722*l(5)<.25};
+const clamp=(v,a,b)=>Math.min(Math.max(v,a),Math.max(a,b));
+
+let pop=null;
+const close=()=>{pop?.el.remove();pop=null};
+function openPop(el,dock,tile,redraw){
+  close();document.body.append(el);pop={el,dock,tile,redraw};
+  const r=tile.getBoundingClientRect(),w=el.offsetWidth,h=el.offsetHeight,W=document.documentElement.clientWidth;
+  let x,y;
+  if(dock.up){x=r.left+r.width/2<W/2?r.right+18:r.left-w-18;y=clamp(r.top+r.height/2-h/2,8,innerHeight-h-8)}
+  else{x=r.left+r.width/2-w/2;y=r.top-h-18;if(y<8)y=r.bottom+18;y=clamp(y,8,innerHeight-h-8)}
+  el.style.left=clamp(x,8,W-w-8)+scrollX+'px';el.style.top=y+scrollY+'px';
+}
+addEventListener('pointerdown',e=>{if(pop&&!pop.el.contains(e.target)&&!pop.tile.contains(e.target))close()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&pop){const t=pop.tile;close();t.focus()}});
+
+class Dock{
+  constructor(stage,items,o={}){
+    Object.assign(this,{stage,items,up:false,size:48,mag:true,color:null,clear:0,at:[.5,.5],amt:0,ptr:0},o);
+    this.el=document.createElement('div');this.el.className='dock';this.el.setAttribute('role','group');this.el.setAttribute('aria-label','Moor dock you can try');stage.append(this.el);
+    this.build();
+    const ro=new ResizeObserver(()=>{if(pop?.dock===this)close();this.place()});ro.observe(stage);
+    this.el.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&!this.moving)this.hover(e)});
+    this.el.addEventListener('pointerleave',()=>{if(!this.moving)this.grow(0)});
+    this.el.addEventListener('pointerdown',e=>this.down(e));
+    this.el.addEventListener('contextmenu',e=>{e.preventDefault();this.menu(this.last)});
+  }
+  build(){
+    const list=this.items.concat({k:'more'});
+    this.el.innerHTML='<div class="bg"><i class="fr"></i><i class="co"></i><i class="ed"></i></div>';
+    this.bg=this.el.firstChild;
+    this.tiles=list.map(it=>{
+      const plain=/div|line|clock|bat/.test(it.k||''),el=document.createElement(plain?'div':'button');el.className='tile';
+      if(it.k==='div'){el.classList.add('div');el.title='Drag to move this divider';el.style.setProperty('--t',(it.c?4:2)+'px');if(it.c)el.style.setProperty('--c',it.c)}
+      else if(it.k==='line'){el.classList.add('div');el.style.setProperty('--t','1px');el.style.cursor='inherit'}
+      else if(it.k==='clock'){const d=new Date();el.classList.add('ck');el.innerHTML=`<b>${d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</b><span>${d.toLocaleDateString([],{weekday:'short'})} ${d.getDate()}</span>`}
+      else if(it.k==='bat'){el.classList.add('bt');el.innerHTML='<svg viewBox="0 0 48 48" style="filter:none"><g fill="none" stroke-width="4"><circle cx="24" cy="24" r="19" stroke="currentColor" opacity=".18"/><circle cx="24" cy="24" r="19" stroke="#30c552" stroke-linecap="round" pathLength="100" stroke-dasharray="80 100" transform="rotate(-90 24 24)"/></g></svg><b>80</b>'}
+      else if(it.k==='more'){el.classList.add('more');el.setAttribute('aria-label','Dock options');el.title='Dock options';el.innerHTML='<svg viewBox="-9 -9 18 18"><g fill="currentColor" opacity=".8"><circle cy="-6" r="1.700"/><circle r="1.700"/><circle cy="6" r="1.700"/></g></svg>';this.last=el}
+      else if(it.k==='fold'){el.setAttribute('aria-label',it.n+' folder');el.title=it.n;el.innerHTML=`<span class="fold">${it.in.map(icon).join('')}</span>`}
+      else{el.setAttribute('aria-label',NAMES[it.i]);el.title=NAMES[it.i];el.innerHTML=icon(it.i)}
+      if(it.on)el.classList.add('on');
+      el.onclick=()=>{if(this.moved)return;if(it.k==='more')pop?.tile===el?close():this.menu(el);else if(it.k==='fold')pop?.tile===el?close():this.folder(it,el);else if(it.i&&it.i!=='link'&&it.i!=='dir'){it.on=1;el.classList.add('on')}};
+      this.el.append(el);return{it,el};
+    });
+    this.place();
+  }
+  measure(s){
+    let edge=PAD;
+    for(const t of this.tiles){const k=t.it.k;t.g=0;
+      if(k==='div'||k==='line')t.f=14;else if(k==='more')t.f=18;else if(k==='bat')t.f=s;
+      else if(k==='clock'){t.f=this.up?s:Math.max(s,s*1.62)}
+      else{t.g=s;t.f=this.up?7:0}
+      t.r=edge;edge+=t.f+t.g+GAP}
+    return edge-GAP+PAD;
+  }
+  place(){
+    const W=this.stage.clientWidth,H=this.stage.clientHeight,room=(this.up?H:W)-16;if(!W)return;
+    let s=this.size;this.len=this.measure(s);
+    while(this.len>room&&s>18)this.len=this.measure(--s);
+    this.s=s;this.dep=(this.up?s:s+7)+PAD*2;
+    this.w=this.up?this.dep:this.len;this.h=this.up?this.len:this.dep;
+    this.x=clamp(this.at[0]*W-this.w/2,8,W-this.w-8);this.y=clamp(this.at[1]*H-this.h/2,8,H-this.h-8);
+    this.draw();
+  }
+  draw(){
+    const{up,s,len,tiles}=this,W=this.stage.clientWidth,H=this.stage.clientHeight,st=this.el.style;
+    const pos=up?this.y:this.x,room=up?H:W,lo=Math.min(8-pos,0),hi=Math.max(room-8-pos,len);
+    const start=up?this.x+this.w/2<W/2:this.y+this.h/2<H/2,a=this.amt*this.amt*(3-2*this.amt),peak=Math.min(this.size*1.6/s,2),reach=(s+GAP)*3;
+    const lay=place=>{
+      const near=tiles.map(t=>{const d=Math.abs(t.r+(t.f+t.g)/2-place);return d<reach?(1+Math.cos(Math.PI*d/reach))/2:0});
+      const ex=a*(peak-1);let grow=0,far=0;tiles.forEach((t,i)=>{grow+=t.g*near[i]*ex;far+=t.g*(1-near[i])});
+      const over=grow-(hi-lo-len),sh=over>0&&far>0?Math.min(over/far,.5):0;
+      let now=PAD,shown=Math.min(place,PAD);const out=tiles.map((t,i)=>{const k=t.g?1+ex*near[i]-sh*(1-near[i]):1,l=t.f+t.g*k,L=t.f+t.g;
+        if(place>t.r)shown=now+Math.min((place-t.r)/L,1)*l+clamp(place-t.r-L,0,GAP);
+        const p=now;now+=l+GAP;return{p,l,k}});
+      const total=now-GAP+PAD;return{out,total,shown,at:Math.max(Math.min(place-shown,hi-total),lo)}};
+    const p=clamp(this.ptr,lo,hi);let L=lay(clamp(p,0,len));
+    if(Math.abs(L.at+L.shown-p)>.5){let a=0,b=len;for(let i=0;i<14;i++){const m=(a+b)/2;L=lay(m);L.at+L.shown<p?a=m:b=m}}
+    this.el.classList.toggle('up',up);
+    const fg=this.color?(isDark(this.color)?'#fff':'#111'):'var(--ink)';
+    st.cssText=`left:${this.x}px;top:${this.y}px;width:${this.w}px;height:${this.h}px;--fg:${fg};--bgk:${this.color?(isDark(this.color)?'#000':'#fff'):'var(--page)'}`+(this.off?';opacity:0;pointer-events:none':'');
+    const b=this.bg.style;b[up?'top':'left']=L.at+'px';b[up?'height':'width']=L.total+'px';b[up?'left':'top']='0';b[up?'width':'height']=this.dep+'px';
+    b.right=b.bottom='auto';
+    const[f,c]=this.bg.children;f.style.opacity=this.color?0:1-this.clear;c.style.background=this.color||'none';c.style.opacity=1-this.clear;
+    tiles.forEach((t,i)=>{const o=L.out[i],e=t.el.style,k=t.it.k;
+      const z=t.g?s*o.k:s,main=t.g?z:o.l;
+      const cross=t.g?(start?PAD:this.dep-PAD-(up?0:7)-z):up?PAD:PAD+3.5;
+      e.left=(up?cross:L.at+o.p)+'px';e.top=(up?L.at+o.p:cross)+'px';e.width=(up?z:main)+'px';e.height=(up?main:z)+'px';
+      if(k==='clock'||k==='bat')e.fontSize=s*(k==='bat'?.27:up?.2:.3)+'px';
+      if(k==='clock')t.el.lastChild.style.fontSize=s*(up?.17:.2)+'px';
+    });
+  }
+  grow(to){this.to=this.mag?to:0;if(still)this.amt=this.to;if(this.run)return;this.run=1;
+    const step=()=>{const d=this.to-this.amt;this.amt=Math.abs(d)<.02?this.to:this.amt+Math.sign(d)*Math.min(Math.abs(d),.12);this.draw();if(this.amt!==this.to)requestAnimationFrame(step);else this.run=0};step()}
+  hover(e){this.guide?.remove();this.guide=null;const r=this.stage.getBoundingClientRect();this.ptr=this.up?e.clientY-r.top-this.y:e.clientX-r.left-this.x;if(pop?.dock===this)return;this.to===1&&!this.run&&this.mag?this.draw():this.grow(1)}
+  down(e){
+    if(e.button)return;this.guide?.remove();this.guide=null;this.moved=false;
+    const x0=e.clientX,y0=e.clientY,ox=this.x,oy=this.y,t=this.tiles.find(t=>t.it.k==='div'&&t.el.contains(e.target));
+    const move=e=>{
+      const dx=e.clientX-x0,dy=e.clientY-y0;if(!this.moved&&Math.hypot(dx,dy)<4)return;
+      if(!this.moved){this.moved=this.moving=true;close();this.amt=this.to=0;this.el.classList.add('drag')}
+      if(t){const r=this.stage.getBoundingClientRect(),p=this.up?e.clientY-r.top-this.y:e.clientX-r.left-this.x;
+        const rest=this.tiles.filter(o=>o!==t),n=Math.min(rest.filter(o=>o.r+(o.f+o.g)/2<p).length,this.items.filter(o=>!o.auto&&o!==t.it).length);
+        rest.splice(n,0,t);this.tiles=rest;this.items=rest.map(o=>o.it).filter(o=>o.k!=='more');t.el.classList.add('mv');this.place()}
+      else{const W=this.stage.clientWidth,H=this.stage.clientHeight;this.x=clamp(ox+dx,8,W-this.w-8);this.y=clamp(oy+dy,8,H-this.h-8);this.at=[(this.x+this.w/2)/W,(this.y+this.h/2)/H];this.draw()}
+    };
+    const up=()=>{removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);this.moving=false;t?.el.classList.remove('mv');this.el.classList.remove('drag');setTimeout(()=>this.moved=false)};
+    addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',up);
+  }
+  folder(it,el){const d=document.createElement('div');d.className='pop fo';d.style.setProperty('--n',Math.ceil(Math.sqrt(it.in.length)));
+    d.innerHTML=`<b>${it.n}</b><div>${it.in.map(n=>`<figure>${icon(n)}${NAMES[n]}</figure>`).join('')}</div>`;openPop(d,this,el)}
+  menu(el,sub=''){
+    const d=document.createElement('div');d.className='pop menu';
+    const add=(label,fn,o={})=>{const b=document.createElement(o.href?'a':'button');if(o.href)b.href=o.href;if(o.s)b.classList.add('s');
+      b.innerHTML=`<span class="k">${o.tick?'✓':''}</span>${o.c?`<i class="dotc" style="background:${o.c}"></i>`:''}${label}${o.sub?`<span class="r">${sub===o.sub?'⌄':'›'}</span>`:''}`;
+      if(o.sub)b.setAttribute('aria-expanded',sub===o.sub);if(fn)b.onclick=fn;d.append(b)};
+    const hr=()=>d.append(document.createElement('hr'));
+    const set=(o,keep=sub)=>()=>{Object.assign(this,o);this.amt=this.to=0;this.place();this.onset?.();keep?this.menu(this.last,keep):close()};
+    const more=(label,key,list,prop,none)=>{add(label,()=>this.menu(this.last,sub===key?'':key),{sub:key});if(sub!==key)return;
+      if(none)add('Default',set({[prop]:null}),{s:1,tick:this[prop]==null});
+      list.forEach(([n,v])=>add(n,set({[prop]:v}),{s:1,tick:this[prop]===v,c:none&&v}))};
+    add(this.up?'Make Horizontal':'Make Vertical',set({up:!this.up},''));
+    add('Add Divider',()=>{const i=this.items.findIndex(o=>o.auto);this.items.splice(i<0?this.items.length:i,0,{k:'div'});close();this.build()});
+    add('Magnify Icons',set({mag:!this.mag},''),{tick:this.mag});
+    more('Dock Size','size',SIZES,'size');more('Background Color','color',COLORS,'color',1);more('Transparency','clear',CLEAR,'clear');
+    if(this.main){hr();add('Restart Moor',()=>{close();start()});add('Quit Moor',()=>{close();this.off=1;this.draw();$('again').hidden=false})}
+    hr();add('Sponsor Moor…',null,{href:'https://github.com/sponsors/trust-me-bruh'});
+    openPop(d,this,el);
+  }
+}
+
+const app=(i,on)=>({i,on}),fold=(n,...a)=>({k:'fold',n,in:a,on:1}),div=c=>({k:'div',c}),line={k:'line',auto:1},late=i=>({i,on:1,auto:1});
+const small=innerWidth<560;
+let hero;
+function start(){
+  hero?.el.remove();$('again').hidden=true;
+  hero=new Dock($('top'),small?[app('web',1),app('note'),div('#FF453A'),fold('Making','draw','pic','term','calc'),app('tune'),line,late('chat')]
+    :[app('web',1),app('note'),app('mail',1),div(),{k:'clock'},{k:'bat'},div('#FF453A'),fold('Making','draw','pic','term','calc'),app('dir'),app('link'),app('tune'),line,late('chat'),late('cal')],{main:1,size:small?48:64,at:[.5,.835]});
+}
+start();$('again').onclick=start;
+if(!small&&!still){hero.ptr=hero.tiles[2].r+hero.s*.5;hero.amt=hero.to=1;hero.draw();
+  const c=document.createElementNS('http://www.w3.org/2000/svg','svg');c.setAttribute('viewBox','0 0 20 28');c.setAttribute('class','ptr');c.innerHTML='<path d="M2 1v20l5-4 4 9 4-2-4-8h7Z" fill="#111" stroke="#fff" stroke-width="1.500"/>';
+  hero.el.append(c);const place=()=>{c.style.left=hero.ptr+'px';c.style.top='26px'};place();hero.guide=c}
+
+const s1=new Dock($('s1'),[app('web',1),fold('Making','draw','pic','term','calc'),fold('Away','map','cal','book'),app('mail')],{at:[.5,.86],color:'#F5F5F7'});
+const show=document.createElement('div');show.className='pop fo';show.style.cssText='--n:2;left:50%;transform:translateX(-62%);top:0;pointer-events:none';
+show.innerHTML='<b>Making</b><div>'+['draw','pic','term','calc'].map(n=>`<figure>${icon(n)}${NAMES[n]}</figure>`).join('')+'</div>';$('s1').append(show);
+s1.el.addEventListener('pointerdown',()=>show.remove());
+new Dock($('s2'),[app('note'),app('mail'),app('web',1),app('chat',1),app('tune')],{at:[.5,.86],color:'#1C1C1E'});
+
+const SETS=[['Work',[app('mail',1),app('cal'),app('chat',1),div(),app('term',1),app('dir')]],['Studio',[app('draw',1),app('pic',1),fold('Reference','book','web','map'),div(),app('tune',1)]],['Travel',[app('map',1),app('cal'),app('link'),div(),app('book'),{k:'bat'}]]];
+const s3=new Dock($('s3'),SETS[0][1],{at:[.5,.55]});
+$('keys').innerHTML=SETS.map(([n],i)=>`<button aria-pressed="${!i}"><kbd>⌃⌥${i+1}</kbd>${n}</button>`).join('');
+[...$('keys').children].forEach((b,i,all)=>b.onclick=()=>{all.forEach(o=>o.setAttribute('aria-pressed',o===b));close();s3.items=SETS[i][1];s3.build()});
+new Dock($('s4'),[app('web',1),app('mail'),div('#FF453A'),app('draw'),app('pic'),div('#0A84FF'),app('tune'),line,late('chat')],{at:[.5,.55]});
+
+const s5=new Dock($('s5'),[app('web',1),app('note'),div(),{k:'clock'},{k:'bat'},div(),app('pic',1),app('tune')],{at:[.5,.62],color:'#2B5C9E',onset:()=>sync()});
+$('sw').innerHTML=COLORS.map(([n,c])=>`<button style="background:${c}" aria-label="${n}" title="${n}"></button>`).join('');
+$('tr').insertAdjacentHTML('beforeend',CLEAR.map(([n])=>`<button>${n}</button>`).join(''));
+const sw=[...$('sw').children],tr=[...$('tr').querySelectorAll('button')];
+const sync=()=>{sw.forEach((b,i)=>b.setAttribute('aria-pressed',COLORS[i][1]===s5.color));tr.forEach((b,i)=>b.setAttribute('aria-pressed',CLEAR[i][1]===s5.clear))};
+sw.forEach((b,i)=>b.onclick=()=>{s5.color=COLORS[i][1];s5.draw();sync()});tr.forEach((b,i)=>b.onclick=()=>{s5.clear=CLEAR[i][1];s5.draw();sync()});sync();
+
+document.querySelectorAll('.code button').forEach(b=>b.onclick=async()=>{const p=b.nextElementSibling;try{await navigator.clipboard.writeText(p.textContent);b.textContent='Copied'}catch{getSelection().selectAllChildren(p);b.textContent='Selected'}setTimeout(()=>b.textContent='Copy',1800)});
+}
+</script>
+</body>
+</html>
