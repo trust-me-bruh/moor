@@ -8,6 +8,7 @@ typealias ViewState<Value> = SwiftUI.State<Value>
 struct DockView: View {
     @ObservedObject var store: DockStore
     let folders: FolderPopover
+    let previews: PreviewPopover
     /// Gets the point where the drag began, measured from the window's top left corner.
     var onDrag: (CGPoint) -> Void = { _ in }
     var onDragEnd: () -> Void = {}
@@ -52,7 +53,7 @@ struct DockView: View {
                 openAppsLine
                 ForEach(store.unpinnedApps, id: \.self) { path in
                     let item = DockItem(kind: .file, target: path)
-                    IconTile(item: item, size: size, isRunning: true) { store.open(item) }
+                    IconTile(item: item, size: size, isRunning: true, previews: previews) { store.open(item) }
                         .contextMenu {
                             Button("Keep in Dock") { store.add([item]) }
                             FolderPicker(store: store, item: item, title: "Keep in Folder")
@@ -107,6 +108,10 @@ struct DockView: View {
         }
         Button("New Folder…") { FolderPrompt.create(in: store) }
         Button("Add Divider") { store.add([DockItem(kind: .divider)]) }
+        if PreviewAccess.isSupported {
+            Toggle("Show Window Previews", isOn: Binding(get: { store.config.showsPreviews },
+                                                         set: { _ in store.togglePreviews() }))
+        }
         Divider()
         Button("Restart Moor") { AppControl.restart() }
         Button("Quit Moor") { NSApp.terminate(nil) }
@@ -148,7 +153,9 @@ struct DockView: View {
     private func tile(_ item: DockItem) -> some View {
         switch item.kind {
         case .file, .link:
-            IconTile(item: item, size: size, isRunning: store.isRunning(item)) { store.open(item) }
+            IconTile(item: item, size: size, isRunning: store.isRunning(item), previews: previews) {
+                store.open(item)
+            }
         case .folder:
             FolderTile(store: store, folders: folders, folder: item, size: size)
         case .divider:
@@ -201,8 +208,10 @@ struct IconTile: View {
     let item: DockItem
     let size: CGFloat
     let isRunning: Bool
+    let previews: PreviewPopover
     let action: () -> Void
     @ViewState private var isHovering = false
+    @ViewState private var anchor = NSView()
 
     var body: some View {
         Button(action: action) {
@@ -211,6 +220,7 @@ struct IconTile: View {
                     .frame(width: size, height: size)
                     .scaleEffect(isHovering ? 1.12 : 1)
                     .animation(.spring(response: 0.25, dampingFraction: 0.7), value: isHovering)
+                    .background(TileAnchor(view: anchor))
                 Circle()
                     .fill(Color.primary.opacity(isRunning ? 0.7 : 0))
                     .frame(width: 4, height: 4)
@@ -218,7 +228,10 @@ struct IconTile: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { isHovering = $0 }
+        .onHover {
+            isHovering = $0
+            if $0 { previews.pointerEntered(item, at: anchor) } else { previews.pointerLeft(anchor) }
+        }
         .help(item.name)
         .accessibilityLabel(item.name)
     }

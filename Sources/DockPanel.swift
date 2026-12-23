@@ -13,6 +13,7 @@ private final class DockHostingView: NSHostingView<DockView> {
 final class DockPanelController {
     private let store: DockStore
     private let folders: FolderPopover
+    private let previews: PreviewPopover
     private let panel: NSPanel
     private let host: DockHostingView
     private var subscription: AnyCancellable?
@@ -28,8 +29,10 @@ final class DockPanelController {
 
     init(store: DockStore) {
         self.store = store
-        folders = FolderPopover(store: store)
-        host = DockHostingView(rootView: DockView(store: store, folders: folders))
+        previews = PreviewPopover(store: store)
+        folders = FolderPopover(store: store, previews: previews)
+        previews.folders = folders
+        host = DockHostingView(rootView: DockView(store: store, folders: folders, previews: previews))
         host.sizingOptions = [.intrinsicContentSize]
         panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                         backing: .buffered, defer: false)
@@ -44,7 +47,10 @@ final class DockPanelController {
 
         host.rootView.onDrag = { [weak self] start in self?.drag(from: start) }
         host.rootView.onDragEnd = { [weak self] in self?.endDrag() }
-        host.rootView.onDividerDrag = { [weak self] in self?.isMovingDivider = $0 }
+        host.rootView.onDividerDrag = { [weak self] moving in
+            if moving { self?.previews.close() }
+            self?.isMovingDivider = moving
+        }
 
         // @Published sends before the value changes, so lay out on the next pass.
         subscription = store.$config.combineLatest(store.$runningApps)
@@ -163,6 +169,7 @@ final class DockPanelController {
     /// Follows the pointer in screen coordinates, because the window moves under the gesture.
     private func drag(from start: CGPoint) {
         folders.close()
+        previews.close()
         let mouse = NSEvent.mouseLocation
         let offset = CGSize(width: start.x, height: panel.frame.height - start.y)
         dragOffset = offset
@@ -214,7 +221,7 @@ final class DockPanelController {
             }
         } else if shown.insetBy(dx: -margin * 2, dy: -margin * 2).contains(mouse)
                     || (isMovingDivider && NSEvent.pressedMouseButtons & 1 == 1)
-                    || folders.isOpen || RunLoop.main.currentMode == .eventTracking {
+                    || folders.isOpen || previews.isOpen || RunLoop.main.currentMode == .eventTracking {
             lastInside = Date()
         } else if Date().timeIntervalSince(lastInside) > 0.6 {
             setHidden(true)
