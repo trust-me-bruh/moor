@@ -1,12 +1,20 @@
 import AppKit
 
 enum AppControl {
+    /// Homebrew deletes the running version's folder on an upgrade, so reopen through its link to the installed version.
+    private static var pathToReopen: String {
+        let path = Bundle.main.bundlePath
+        guard let cellar = path.range(of: "/Cellar/moor/") else { return path }
+        let linked = path[..<cellar.lowerBound] + "/opt/moor/Moor.app"
+        return FileManager.default.fileExists(atPath: String(linked)) ? String(linked) : path
+    }
+
     /// Hands over to a small helper that waits for this copy to quit, so two docks never show at once.
     @MainActor static func restart() {
         let helper = Process()
         helper.executableURL = URL(fileURLWithPath: "/bin/sh")
         helper.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.1; done; exec /usr/bin/open \"$2\"",
-                            "sh", String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundlePath]
+                            "sh", String(ProcessInfo.processInfo.processIdentifier), pathToReopen]
         do {
             try helper.run()
             NSApp.terminate(nil)

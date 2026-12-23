@@ -13,6 +13,14 @@ Then download, build and open Moor in Terminal:
     ./build.sh
     open build/Moor.app
 
+Or let [Homebrew](https://brew.sh) download and build it:
+
+    brew tap trust-me-bruh/moor https://github.com/trust-me-bruh/moor
+    brew install --HEAD trust-me-bruh/moor/moor
+    open "$(brew --prefix moor)/Moor.app"
+
+To get the latest version later, run `brew upgrade --fetch-HEAD moor` and choose Restart Moor from its menu. macOS forgets the [window preview](#window-previews) permissions on every upgrade.
+
 - Drag apps, files, folders or links onto the dock to add them. Right-click a tile to move or remove it.
 - Group apps in folders: right-click an app and choose Move to Folder, or drop apps from Finder onto a folder. Click a folder to open it, and right-click it to rename it or take it apart. These folders exist only in the dock and move nothing on disk.
 - Separate tiles with dividers: right-click a tile to add one on either side of it, or choose Add Divider from the dots at the end of the dock. Drag a divider to move it, or right-click it to move or remove it.
