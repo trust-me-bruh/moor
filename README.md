@@ -30,10 +30,10 @@ Then download, build and open Moor in Terminal:
 [Homebrew](https://brew.sh) downloads Moor and builds it on your Mac:
 
     brew tap trust-me-bruh/moor https://github.com/trust-me-bruh/moor
-    brew install --HEAD trust-me-bruh/moor/moor
+    brew install trust-me-bruh/moor/moor
     open "$(brew --prefix moor)/Moor.app"
 
-To get the latest version later, run `brew upgrade --fetch-HEAD moor` and choose Restart Moor from its menu. macOS forgets the [window preview](#window-previews) permissions on every upgrade.
+To get the latest version later, run `brew upgrade moor` and choose Restart Moor from its menu. If you installed Moor with `--HEAD` before, run `brew uninstall moor` and install it again to switch to released versions. macOS forgets the [window preview](#window-previews) permissions on every upgrade.
 
 ## Features
 
@@ -79,6 +79,14 @@ If permissions are on in System Settings but do not work, macOS is still holding
 
     tccutil reset ScreenCapture io.github.jimmy1977.moor
     tccutil reset Accessibility io.github.jimmy1977.moor
+
+## Releasing a version
+
+Homebrew and the download link both give people the latest release, not what is on `main`.
+
+1. In the last pull request before the release, raise the version in `Info.plist` and set the same one in `Formula/moor.rb`, as `tag: "v0.5.1"`.
+2. Merge it and [make the installer](#making-the-installer) from that commit.
+3. Publish a GitHub release from the same commit, with that tag and `Moor.dmg` attached. Do this right after merging, because Homebrew cannot install Moor until the tag exists.
 
 ## Making the installer
 
