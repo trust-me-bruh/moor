@@ -36,7 +36,19 @@ Previews need macOS 14 or later and are off until you turn them on. They use two
 
 Pictures are taken only while a preview is opening or open, about once a second. They stay in memory and are never saved or sent anywhere.
 
-`build.sh` signs the app only for this Mac, so macOS sees every new build as a different app and the permissions stop working even though they still look allowed. After a rebuild, clear them and allow Moor again:
+macOS forgets these permissions after a rebuild unless you set up [signing](#signing).
+
+## Signing
+
+macOS normally treats every new build as a different app, so any permission you gave Moor stops working after a rebuild. To keep them, run this once and then build again:
+
+    ./setup-signing.sh
+
+It makes a certificate in a small keychain of its own, in `~/Library/Application Support/Moor/signing`, and `build.sh` uses it from then on. It asks for no password and leaves your login keychain alone. The first build signed this way needs its permissions once more, and later ones keep them.
+
+Keep that folder private, because an app signed with its key can use the permissions you gave Moor. Deleting the folder undoes the setup. Moor builds without it too.
+
+If permissions are on in System Settings but do not work, macOS is still holding them for an earlier build. Clear them, then allow Moor again:
 
     tccutil reset ScreenCapture io.github.jimmy1977.moor
     tccutil reset Accessibility io.github.jimmy1977.moor
