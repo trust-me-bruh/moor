@@ -28,9 +28,9 @@ EOF
     /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 7300 -config "$work/config" \
         -keyout "$work/key.pem" -out "$work/certificate.pem" 2>/dev/null
     /usr/bin/openssl pkcs12 -export -inkey "$work/key.pem" -in "$work/certificate.pem" \
-        -out "$work/identity.p12" -passout "pass:$password"
-    # -x keeps the private key from being exported again.
-    security import "$work/identity.p12" -k "$keychain" -P "$password" -x -T /usr/bin/codesign >/dev/null
+        -out "$work/$name.p12" -passout "pass:$password"
+    # macOS calls the key by this file's name when it asks to use it. -x keeps the private key from being exported again.
+    security import "$work/$name.p12" -k "$keychain" -P "$password" -x -T /usr/bin/codesign >/dev/null
     echo "Added \"$name\" to your login keychain."
 fi
 
