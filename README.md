@@ -38,7 +38,6 @@ macOS normally treats every new build as a different app, so any permission you 
 It makes a certificate in your login keychain, and `build.sh` uses it from then on. If macOS asks whether codesign may use the key, enter your Mac's password and choose Always Allow. The key never leaves your Mac. The first build signed this way needs its permissions once more, and later ones keep them.
 
 Moor builds without this too. To undo it, delete the Moor Signing certificate and its key in Keychain Access.
-||||||| 7906611
 
 If permissions are on in System Settings but do not work, macOS is still holding them for an earlier build. Clear them, then allow Moor again:
 
