@@ -214,7 +214,7 @@ footer a{min-height:44px;display:flex;align-items:center}
 <section class="perm pad"><div class="in"><h2>No special permissions to get started</h2><div><p>Only window previews need any, and only if you turn them on: Screen Recording to see the windows, and Accessibility to open the exact one you click.</p><p>Preview pictures are taken only while a preview is opening or open. They stay in memory and are never saved or sent anywhere.</p></div></div></section>
 
 <section id="install" class="pad"><div class="in"><h2>Install Moor</h2>
-<div class="get"><div><a class="btn plain" href="https://github.com/trust-me-bruh/moor/releases/latest/download/Moor.dmg">Download Moor</a><p>Moor is for macOS 27.</p></div>
+<div class="get"><div><a class="btn plain" href="https://github.com/trust-me-bruh/moor/releases/latest/download/Moor.dmg">Download Moor</a><p>Moor is for macOS 27.</p><p id="count" hidden></p></div>
 <ol><li><b>Open it.</b> Open the downloaded Moor.dmg and double-click Moor. macOS says it could not verify Moor, because Moor isn’t registered with Apple. Click Done.</li><li><b>Allow it.</b> In System Settings, open Privacy &amp; Security, scroll down to Security and click Open Anyway. You do this again for each new version.</li><li><b>Click Install.</b> Moor goes into Applications and opens. If an older Moor is open, it quits first.</li></ol></div>
 <h3 class="or">Or build it on your Mac</h3><div class="ways">
 <div><h3>With Homebrew</h3><p>Homebrew downloads Moor and builds it on your Mac.</p><div class="code"><button>Copy</button><pre tabindex="0">brew tap trust-me-bruh/moor https://github.com/trust-me-bruh/moor
@@ -398,6 +398,13 @@ const sync=()=>{sw.forEach((b,i)=>b.setAttribute('aria-pressed',COLORS[i][1]===s
 sw.forEach((b,i)=>b.onclick=()=>{s5.color=COLORS[i][1];s5.draw();sync()});tr.forEach((b,i)=>b.onclick=()=>{s5.clear=CLEAR[i][1];s5.draw();sync()});sync();
 
 document.querySelectorAll('.code button').forEach(b=>b.onclick=async()=>{const p=b.nextElementSibling;try{await navigator.clipboard.writeText(p.textContent);b.textContent='Copied'}catch{getSelection().selectAllChildren(p);b.textContent='Selected'}setTimeout(()=>b.textContent='Copy',1800)});
+
+// How often Moor.dmg was downloaded, over all releases. GitHub counts it. Homebrew and source builds are not in it.
+// The line stays hidden if GitHub does not answer.
+fetch('https://api.github.com/repos/trust-me-bruh/moor/releases?per_page=100').then(r=>r.ok?r.json():[]).then(all=>{
+  const n=all.flatMap(r=>r.assets).filter(a=>a.name==='Moor.dmg').reduce((sum,a)=>sum+a.download_count,0);
+  if(n){$('count').textContent=`Downloaded ${n.toLocaleString('en')} ${n===1?'time':'times'}.`;$('count').hidden=false}
+}).catch(()=>{});
 }
 </script>
 </body>
