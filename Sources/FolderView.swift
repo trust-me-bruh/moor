@@ -13,13 +13,13 @@ struct FolderTile: View {
 
     var body: some View {
         Button { folders.toggle(folder, from: anchor) } label: {
-            VStack(spacing: 3) {
+            VStack(spacing: IconTile.dotGap) {
                 preview
                     .frame(width: size, height: size)
                     .background(TileAnchor(view: anchor))
                 Circle()
                     .fill(Color.primary.opacity(store.isRunning(folder) ? 0.7 : 0))
-                    .frame(width: 4, height: 4)
+                    .frame(width: IconTile.dotSize, height: IconTile.dotSize)
                     .edged()
             }
             .contentShape(Rectangle())

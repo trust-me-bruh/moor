@@ -111,6 +111,8 @@ struct DockConfig: Codable, Equatable {
     var showRunningApps = true
     /// Off until chosen, because it needs a permission. Optional so settings from earlier versions still load.
     var windowPreviews: Bool?
+    /// On unless turned off.
+    var magnification: Bool?
     /// Frosted when nil.
     var background: DockColor?
     /// How much of the background is taken away, from 0 to 1. Optional so settings from earlier versions still load.
@@ -122,6 +124,7 @@ struct DockConfig: Codable, Equatable {
         ("None", 0), ("25%", 0.25), ("50%", 0.5), ("75%", 0.75),
     ]
 
+    var magnifies: Bool { magnification ?? true }
     var showsPreviews: Bool { windowPreviews ?? false }
 
     var isVertical: Bool { vertical ?? edge.isVertical }

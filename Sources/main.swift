@@ -113,6 +113,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.representedObject = size
             item.state = size == store.config.iconSize ? .on : .off
         }
+        add("Magnify Icons", #selector(toggleMagnification), to: menu).state =
+            store.config.magnifies ? .on : .off
         let colors = submenu("Background Color", in: menu)
         add("Default", #selector(setBackground(_:)), to: colors).state =
             store.config.background == nil ? .on : .off
@@ -233,6 +235,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let size = sender.representedObject as? Double else { return }
         store.update { $0.iconSize = size }
     }
+
+    @objc private func toggleMagnification() { store.update { $0.magnification = !$0.magnifies } }
 
     @objc private func setTransparency(_ sender: NSMenuItem) {
         guard let value = sender.representedObject as? Double else { return }

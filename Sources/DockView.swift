@@ -9,9 +9,12 @@ struct DockView: View {
     @ObservedObject var store: DockStore
     let folders: FolderPopover
     let previews: PreviewPopover
+    @ObservedObject var magnifier: Magnifier
     /// Gets the point where the drag began, measured from the window's top left corner.
     var onDrag: (CGPoint) -> Void = { _ in }
     var onDragEnd: () -> Void = {}
+    /// Called when the pointer comes onto the dock.
+    var onPointer: () -> Void = {}
     /// Called with true while a divider is being dragged to a new place.
     var onDividerDrag: (Bool) -> Void = { _ in }
     @Environment(\.colorScheme) private var systemScheme
@@ -23,7 +26,14 @@ struct DockView: View {
     /// Set when the dock would not fit on the display at the chosen icon size.
     var fittedSize: CGFloat?
 
-    private var size: CGFloat { fittedSize ?? store.config.iconSize }
+    static let spacing: CGFloat = 8
+    static let padding: CGFloat = 10
+    private static let dividerLength: CGFloat = 14
+    private static let menuButtonLength: CGFloat = 18
+
+    private var shape: MagnifiedShape? { magnifier.shape }
+
+    var size: CGFloat { fittedSize ?? store.config.iconSize }
     private var isVertical: Bool { store.config.isVertical }
 
     private var background: DockColor? { store.config.background }
@@ -38,10 +48,64 @@ struct DockView: View {
         return store.active.items.moving(movingDivider.id, to: movingDivider.index)
     }
 
+    /// How long each tile is along the dock when nothing is magnified, given how long the whole dock is then.
+    func restingTiles(length: CGFloat) -> [MagnificationLayout.Tile] {
+        typealias Tile = MagnificationLayout.Tile
+        let icon = { (id: DockTile) in Tile(id: id, fixed: isVertical ? IconTile.dotGap + IconTile.dotSize : 0, growing: size) }
+        var tiles: [Tile] = store.active.items.isEmpty ? [Tile(id: .placeholder)] : []
+        var textTiles = Set(tiles.indices)
+        for item in store.active.items {
+            let id = DockTile.item(item.id)
+            switch item.kind {
+            case .file, .link, .folder: tiles.append(icon(id))
+            case .divider: tiles.append(Tile(id: id, fixed: Self.dividerLength))
+            // These keep their size, because text and rings that reach out of the dock would be hard to read.
+            case .battery: tiles.append(Tile(id: id, fixed: size))
+            case .clock:
+                if !isVertical { textTiles.insert(tiles.count) }
+                tiles.append(Tile(id: id, fixed: isVertical ? size : 0))
+            }
+        }
+        if !store.unpinnedApps.isEmpty {
+            tiles.append(Tile(id: .openAppsLine, fixed: Self.dividerLength - 1))
+            tiles += store.unpinnedApps.map { icon(.app($0)) }
+        }
+        tiles.append(Tile(id: .menuButton, fixed: Self.menuButtonLength))
+
+        // Only the text knows how long it is, so it gets what the other tiles leave.
+        let known = tiles.reduce(0) { $0 + $1.length } + Self.spacing * CGFloat(tiles.count - 1) + Self.padding * 2
+        for index in textTiles {
+            tiles[index].fixed = max(length - known, 0) / CGFloat(textTiles.count)
+        }
+        return tiles
+    }
+
+    private func size(of tile: DockTile) -> CGFloat { size * (shape?.scales[tile] ?? 1) }
+
+    /// Keeps a magnified tile as far from the near side of the dock as it is at rest.
+    private func room<Tile: View>(for tile: DockTile, _ content: Tile) -> some View {
+        let room = shape.map { $0.thickness + size(of: tile) - size }
+        return content.frame(width: isVertical ? room : nil, height: isVertical ? nil : room)
+    }
+
+    /// The side the dock is nearest. Tiles and background stay lined up there while icons grow.
+    private var nearSide: Alignment {
+        guard let shape else { return .center }
+        if isVertical { return shape.isNearStart ? .leading : .trailing }
+        return shape.isNearStart ? .top : .bottom
+    }
+
+    private var windowAlignment: Alignment {
+        guard let shape else { return .center }
+        if isVertical { return shape.isNearStart ? .topLeading : .topTrailing }
+        return shape.isNearStart ? .topLeading : .bottomLeading
+    }
+
     var body: some View {
         let layout = isVertical
-            ? AnyLayout(VStackLayout(spacing: 8))
-            : AnyLayout(HStackLayout(spacing: 8))
+            ? AnyLayout(VStackLayout(alignment: nearSide.horizontal, spacing: Self.spacing))
+            : AnyLayout(HStackLayout(alignment: nearSide.vertical, spacing: Self.spacing))
+        let thickness = shape.map { $0.thickness + Self.padding * 2 }
 
         layout {
             if store.active.items.isEmpty {
@@ -51,17 +115,18 @@ struct DockView: View {
                     .frame(minWidth: size, minHeight: size)
             }
             ForEach(shownItems) { item in
-                tile(item)
+                room(for: .item(item.id), tile(item))
                     .background(GeometryReader { area in
                         Color.clear.preference(key: TileFrames.self, value: [item.id: area.frame(in: .named("dock"))])
                     })
                     .contextMenu { ItemMenu(store: store, item: item) }
             }
             if !store.unpinnedApps.isEmpty {
-                openAppsLine
+                room(for: .openAppsLine, openAppsLine)
                 ForEach(store.unpinnedApps, id: \.self) { path in
                     let item = DockItem(kind: .file, target: path)
-                    IconTile(item: item, size: size, isRunning: true, previews: previews) { store.open(item) }
+                    room(for: .app(path), IconTile(item: item, size: size(of: .app(path)), isRunning: true,
+                                                previews: previews, popsOnHover: !store.config.magnifies) { store.open(item) })
                         .contextMenu {
                             Button("Keep in Dock") { store.add([item]) }
                             FolderPicker(store: store, item: item, title: "Keep in Folder")
@@ -69,18 +134,20 @@ struct DockView: View {
                         }
                 }
             }
-            dockMenuButton
+            room(for: .menuButton, dockMenuButton)
         }
         .coordinateSpace(name: "dock")
-        .onPreferenceChange(TileFrames.self) { tileFrames = $0 }
-        .padding(10)
-        .background {
+        .onPreferenceChange(TileFrames.self) { if shape == nil { tileFrames = $0 } }
+        .padding(Self.padding)
+        .background(alignment: nearSide) {
             let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
             ZStack {
                 DockBackground(shape: shape, color: background, transparency: transparency)
                 shape.strokeBorder(isDropTarget ? highlight : Color.primary.opacity(0.15),
                                    lineWidth: isDropTarget ? 2 : 1)
             }
+            // Magnified icons reach out of the dock rather than making it thicker.
+            .frame(width: isVertical ? thickness : nil, height: isVertical ? nil : thickness)
         }
         // The usual second shade is too faint on a mid-tone color.
         .foregroundStyle(.primary, !needsContrast ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary.opacity(transparency > 0 ? 1 : 0.8)))
@@ -96,7 +163,11 @@ struct DockView: View {
             .onChanged { onDrag($0.startLocation) }
             .onEnded { _ in onDragEnd() })
         .contextMenu { dockMenu }
+        .onContinuousHover { if case .active = $0 { onPointer() } }
         .fixedSize()
+        .padding(isVertical ? .top : .leading, shape?.offset ?? 0)
+        // While icons are magnified, the window is larger than the dock.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: windowAlignment)
     }
 
     /// A spot at the end of the dock that opens the dock's own menu when clicked.
@@ -107,7 +178,7 @@ struct DockView: View {
                 .foregroundStyle(.secondary)
                 .edged()
                 .rotationEffect(.degrees(isVertical ? 0 : 90))
-                .frame(width: isVertical ? size : 18, height: isVertical ? 18 : size)
+                .frame(width: isVertical ? size : Self.menuButtonLength, height: isVertical ? Self.menuButtonLength : size)
                 .contentShape(Rectangle())
         }
         .menuStyle(.button)
@@ -124,6 +195,8 @@ struct DockView: View {
         }
         Button("New Folder…") { FolderPrompt.create(in: store) }
         Button("Add Divider") { store.add([DockItem(kind: .divider)]) }
+        Toggle("Magnify Icons", isOn: Binding(get: { store.config.magnifies },
+                                              set: { isOn in store.update { $0.magnification = isOn } }))
         LookMenus(store: store)
         if PreviewAccess.isSupported {
             Toggle("Show Window Previews", isOn: Binding(get: { store.config.showsPreviews },
@@ -170,13 +243,15 @@ struct DockView: View {
 
     @ViewBuilder
     private func tile(_ item: DockItem) -> some View {
+        let shownSize = size(of: .item(item.id))
         switch item.kind {
         case .file, .link:
-            IconTile(item: item, size: size, isRunning: store.isRunning(item), previews: previews) {
+            IconTile(item: item, size: shownSize, isRunning: store.isRunning(item), previews: previews,
+                     popsOnHover: !store.config.magnifies) {
                 store.open(item)
             }
         case .folder:
-            FolderTile(store: store, folders: folders, folder: item, size: size)
+            FolderTile(store: store, folders: folders, folder: item, size: shownSize)
         case .divider:
             DividerLine(size: size, isVertical: isVertical, isMoving: movingDivider?.id == item.id,
                         isStrong: needsContrast,
@@ -237,25 +312,31 @@ struct DividerLine: View {
 }
 
 struct IconTile: View {
+    /// The dot under an open app.
+    static let dotSize: CGFloat = 4
+    static let dotGap: CGFloat = 3
+
     let item: DockItem
     let size: CGFloat
     let isRunning: Bool
     let previews: PreviewPopover
+    /// Off where the dock magnifies its icons.
+    var popsOnHover = true
     let action: () -> Void
     @ViewState private var isHovering = false
     @ViewState private var anchor = NSView()
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 3) {
+            VStack(spacing: Self.dotGap) {
                 ItemIcon(item: item, size: size)
                     .frame(width: size, height: size)
-                    .scaleEffect(isHovering ? 1.12 : 1)
+                    .scaleEffect(isHovering && popsOnHover ? 1.12 : 1)
                     .animation(.spring(response: 0.25, dampingFraction: 0.7), value: isHovering)
                     .background(TileAnchor(view: anchor))
                 Circle()
                     .fill(Color.primary.opacity(isRunning ? 0.7 : 0))
-                    .frame(width: 4, height: 4)
+                    .frame(width: Self.dotSize, height: Self.dotSize)
                     .edged()
             }
             .contentShape(Rectangle())
@@ -268,6 +349,22 @@ struct IconTile: View {
         .help(item.name)
         .accessibilityLabel(item.name)
     }
+}
+
+/// Magnifying draws the same icons many times a second, which is too often to ask macOS for them each time.
+@MainActor
+enum IconCache {
+    private static var icons: [String: NSImage] = [:]
+
+    static func icon(for path: String) -> NSImage {
+        if let icon = icons[path] { return icon }
+        let icon = NSWorkspace.shared.icon(forFile: path)
+        icons[path] = icon
+        return icon
+    }
+
+    /// An app's icon can change when it is updated.
+    static func clear() { icons = [:] }
 }
 
 /// The picture for an app, file or link.
@@ -284,7 +381,7 @@ struct ItemIcon: View {
                 .background(Color.accentColor.gradient,
                             in: RoundedRectangle(cornerRadius: size * 0.2, style: .continuous))
         } else {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: item.target ?? ""))
+            Image(nsImage: IconCache.icon(for: item.target ?? ""))
                 .resizable()
                 .interpolation(.high)
         }
