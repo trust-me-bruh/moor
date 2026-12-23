@@ -64,6 +64,14 @@ If permissions are on in System Settings but do not work, macOS is still holding
     tccutil reset ScreenCapture io.github.jimmy1977.moor
     tccutil reset Accessibility io.github.jimmy1977.moor
 
+## Tests
+
+Run the unit tests after a change:
+
+    ./test.sh
+
+They cover saved settings, moving tiles, dividers and folders, and the dock's size and position. They open no windows and leave your own dock's settings alone. GitHub runs them on every pull request and also builds the app.
+
 ## Support
 
 If you find Moor useful, you can [sponsor its development on GitHub](https://github.com/sponsors/trust-me-bruh), or choose Sponsor Moor from the dots or the menu bar icon.
