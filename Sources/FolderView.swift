@@ -5,14 +5,15 @@ import SwiftUI
 /// A folder on the dock, drawn as small copies of what it holds. Clicking it opens or closes it.
 struct FolderTile: View {
     @ObservedObject var store: DockStore
-    let folders: FolderPopover
     let folder: DockItem
     let size: CGFloat
+    /// Gets the view that the open folder points at.
+    let action: (NSView) -> Void
     @ViewState private var anchor = NSView()
     @ViewState private var isDropTarget = false
 
     var body: some View {
-        Button { folders.toggle(folder, from: anchor) } label: {
+        Button { action(anchor) } label: {
             VStack(spacing: IconTile.dotGap) {
                 preview
                     .frame(width: size, height: size)

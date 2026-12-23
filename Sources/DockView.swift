@@ -15,12 +15,17 @@ struct DockView: View {
     var onDragEnd: () -> Void = {}
     /// Called when the pointer comes onto the dock.
     var onPointer: () -> Void = {}
-    /// Called with true while a divider is being dragged to a new place.
-    var onDividerDrag: (Bool) -> Void = { _ in }
+    /// Called with true while a tile is being moved to a new place on the dock.
+    var onTileMove: (Bool) -> Void = { _ in }
+    /// Used instead of opening a pinned app, file or link that is clicked, so tests launch nothing.
+    var onOpen: ((DockItem) -> Void)?
     @Environment(\.colorScheme) private var systemScheme
     @ViewState private var isDropTarget = false
-    /// The divider being dragged and where it would land. It is saved when the drag ends.
-    @ViewState private var movingDivider: (id: UUID, index: Int)?
+    /// The tile being moved and where it would land. It is saved when the drag ends.
+    @ViewState private var movingTile: MovingTile?
+    /// Goes back to false by itself, also when macOS cancels the gesture.
+    @GestureState private var isHoldingTile = false
+    @ViewState private var lastPutDown = Date.distantPast
     @ViewState private var tileFrames: [UUID: CGRect] = [:]
 
     /// Set when the dock would not fit on the display at the chosen icon size.
@@ -30,6 +35,8 @@ struct DockView: View {
     static let padding: CGFloat = 10
     private static let dividerLength: CGFloat = 14
     private static let menuButtonLength: CGFloat = 18
+    /// How long to hold a tile before it can be moved. A shorter press is a click.
+    static let holdTime = 0.35
 
     private var shape: MagnifiedShape? { magnifier.shape }
 
@@ -44,8 +51,8 @@ struct DockView: View {
     private var highlight: Color { background == nil ? .accentColor : .primary }
 
     private var shownItems: [DockItem] {
-        guard let movingDivider else { return store.active.items }
-        return store.active.items.moving(movingDivider.id, to: movingDivider.index)
+        guard let movingTile else { return store.active.items }
+        return store.active.items.moving(movingTile.id, to: movingTile.index)
     }
 
     /// How long each tile is along the dock when nothing is magnified, given how long the whole dock is then.
@@ -115,7 +122,7 @@ struct DockView: View {
                     .frame(minWidth: size, minHeight: size)
             }
             ForEach(shownItems) { item in
-                room(for: .item(item.id), tile(item))
+                room(for: .item(item.id), movableTile(item))
                     .background(GeometryReader { area in
                         Color.clear.preference(key: TileFrames.self, value: [item.id: area.frame(in: .named("dock"))])
                     })
@@ -136,6 +143,7 @@ struct DockView: View {
             }
             room(for: .menuButton, dockMenuButton)
         }
+        .overlay { liftedTile }
         .coordinateSpace(name: "dock")
         .onPreferenceChange(TileFrames.self) { if shape == nil { tileFrames = $0 } }
         .padding(Self.padding)
@@ -158,7 +166,8 @@ struct DockView: View {
             store.add(urls.map(DockItem.from))
             return !urls.isEmpty
         } isTargeted: { isDropTarget = $0 }
-        // Works from anywhere on the dock except its dividers, which have a drag of their own. Icons are included. A drag that starts on an icon does not open it.
+        // Works from anywhere on the dock except its dividers, which have a drag of their own. Icons are included,
+        // unless they are held first. A drag that starts on an icon does not open it.
         .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .global)
             .onChanged { onDrag($0.startLocation) }
             .onEnded { _ in onDragEnd() })
@@ -226,21 +235,116 @@ struct DockView: View {
     /// Slides a divider between the other tiles while the dock stays where it is.
     private func dividerDrag(_ item: DockItem) -> some Gesture {
         DragGesture(minimumDistance: 2, coordinateSpace: .named("dock"))
-            .onChanged { drag in
-                onDividerDrag(true)
-                let pointer = isVertical ? drag.location.y : drag.location.x
-                let index = store.active.items.filter { other in
-                    guard other.id != item.id, let frame = tileFrames[other.id] else { return false }
-                    return (isVertical ? frame.midY : frame.midX) < pointer
-                }.count
-                guard movingDivider?.id != item.id || movingDivider?.index != index else { return }
-                withAnimation(.easeOut(duration: 0.15)) { movingDivider = (item.id, index) }
+            .onChanged { slide(item, with: $0) }
+            .onEnded { _ in drop(item) }
+    }
+
+    /// Holding a tile picks it up, and dragging then moves it. Without the hold, a drag moves the whole dock.
+    private func holdAndMove(_ item: DockItem) -> some Gesture {
+        LongPressGesture(minimumDuration: Self.holdTime, maximumDistance: 4)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("dock")))
+            .updating($isHoldingTile) { value, isHolding, _ in
+                if case .second(true, _) = value { isHolding = true }
             }
-            .onEnded { _ in
-                if let movingDivider { store.move(item, to: movingDivider.index) }
-                movingDivider = nil
-                onDividerDrag(false)
+            .onChanged { value in
+                guard case .second(true, let drag) = value else { return }
+                lift(item)
+                if let drag { slideHeld(item, with: drag) }
             }
+            .onEnded { value in
+                if case .second(true, let drag?) = value { slideHeld(item, with: drag) }
+                drop(item)
+            }
+    }
+
+    private func slideHeld(_ item: DockItem, with drag: DragGesture.Value) {
+        // Picking up a tile shrinks magnified icons back first. Until then, places on the dock are still changing.
+        guard shape == nil else { return }
+        // A hand is never quite still, so the tile stays put until it is clearly dragged.
+        guard movingTile?.center != nil || hypot(drag.translation.width, drag.translation.height) > 2 else { return }
+        slide(item, with: drag)
+    }
+
+    private func lift(_ item: DockItem) {
+        guard movingTile?.id != item.id, let index = store.active.items.firstIndex(where: { $0.id == item.id }) else { return }
+        withAnimation(.easeOut(duration: 0.15)) { movingTile = MovingTile(id: item.id, index: index, grab: shape == nil ? nil : 0) }
+        onTileMove(true)
+    }
+
+    private func slide(_ item: DockItem, with drag: DragGesture.Value) {
+        lift(item)
+        guard var moving = movingTile, let frame = tileFrames[item.id] else { return }
+        let along = { (point: CGPoint) in isVertical ? point.y : point.x }
+        let length = isVertical ? frame.height : frame.width
+        // Keeps hold of the tile where it was grabbed.
+        let grab = moving.grab ?? min(max(along(drag.startLocation) - (isVertical ? frame.midY : frame.midX), -length / 2), length / 2)
+        let others = store.active.items.filter { $0.id != item.id }
+            .map { tileFrames[$0.id].map { isVertical ? $0.height : $0.width } ?? 0 }
+        let center = min(max(along(drag.location) - grab, length / 2),
+                         others.reduce(length / 2) { $0 + $1 + Self.spacing })
+        moving.grab = grab
+        moving.center = center
+        let index = TileSlots.nearest(to: center, length: length, others: others, spacing: Self.spacing)
+        if index == moving.index {
+            movingTile = moving
+        } else {
+            moving.index = index
+            withAnimation(.easeOut(duration: 0.15)) { movingTile = moving }
+        }
+    }
+
+    private func drop(_ item: DockItem) {
+        if let movingTile, movingTile.id == item.id { store.move(item, to: movingTile.index) }
+        putDown()
+    }
+
+    /// Letting go of a held tile also counts as a click on it, right after it is put down. That should open nothing.
+    private var takesClicks: Bool { movingTile == nil && Date().timeIntervalSince(lastPutDown) > 0.1 }
+
+    private func putDown() {
+        guard movingTile != nil else { return }
+        lastPutDown = Date()
+        withAnimation(.easeOut(duration: 0.15)) { movingTile = nil }
+        onTileMove(false)
+    }
+
+    @ViewBuilder
+    private func movableTile(_ item: DockItem) -> some View {
+        if item.kind == .divider {
+            tile(item)
+        } else {
+            let moving = movingTile.flatMap { $0.id == item.id ? $0 : nil }
+            tile(item)
+                .scaleEffect(moving != nil && moving?.center == nil ? Self.liftedScale : 1)
+                // Marks where the tile would land.
+                .opacity(moving?.center == nil ? 1 : 0.25)
+                // A gesture with a higher priority would keep clicks from reaching the tile.
+                .simultaneousGesture(holdAndMove(item))
+                .onChange(of: isHoldingTile) { if !$0 { putDown() } }
+        }
+    }
+
+    private static let liftedScale: CGFloat = 1.12
+
+    /// A copy of the held tile that follows the pointer along the dock.
+    @ViewBuilder
+    private var liftedTile: some View {
+        if let center = movingTile?.center, let item = store.active.items.first(where: { $0.id == movingTile?.id }),
+           item.kind != .divider {
+            GeometryReader { area in
+                // Icons that are still shrinking back make the row deeper on its far side.
+                let depth = isVertical ? area.size.width : area.size.height
+                let rest = shape?.thickness ?? depth
+                let across = shape?.isNearStart == false ? depth - rest / 2 : rest / 2
+                tile(item)
+                    .fixedSize()
+                    .scaleEffect(Self.liftedScale)
+                    .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
+                    .position(x: isVertical ? across : center, y: isVertical ? center : across)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
     }
 
     @ViewBuilder
@@ -250,12 +354,15 @@ struct DockView: View {
         case .file, .link:
             IconTile(item: item, size: shownSize, isRunning: store.isRunning(item), previews: previews,
                      popsOnHover: !store.config.magnifies) {
-                store.open(item)
+                guard takesClicks else { return }
+                if let onOpen { onOpen(item) } else { store.open(item) }
             }
         case .folder:
-            FolderTile(store: store, folders: folders, folder: item, size: shownSize)
+            FolderTile(store: store, folder: item, size: shownSize) {
+                if takesClicks { folders.toggle(item, from: $0) }
+            }
         case .divider:
-            DividerLine(size: size, isVertical: isVertical, isMoving: movingDivider?.id == item.id,
+            DividerLine(size: size, isVertical: isVertical, isMoving: movingTile?.id == item.id,
                         isStrong: needsContrast,
                         highlight: highlight, color: item.color)
                 .gesture(dividerDrag(item))
@@ -267,6 +374,31 @@ struct DockView: View {
         case .battery:
             BatteryTile(size: size)
         }
+    }
+}
+
+private struct MovingTile {
+    let id: UUID
+    /// Where it would land, counted without the tile itself.
+    var index: Int
+    /// Along the dock, from the tile's middle to where it was grabbed. Zero if the tile was magnified then.
+    var grab: CGFloat?
+    /// Where its middle is along the dock. Nil until it is dragged.
+    var center: CGFloat?
+}
+
+/// The places a tile can land on the dock.
+enum TileSlots {
+    /// Goes by the lengths of the other tiles, not by where they are, because they slide aside during the move.
+    /// Everything is measured along the dock from its first tile.
+    static func nearest(to center: CGFloat, length: CGFloat, others: [CGFloat], spacing: CGFloat) -> Int {
+        var slot = length / 2
+        var best = (index: 0, distance: abs(center - slot))
+        for (index, other) in others.enumerated() {
+            slot += other + spacing
+            if abs(center - slot) < best.distance { best = (index + 1, abs(center - slot)) }
+        }
+        return best.index
     }
 }
 
