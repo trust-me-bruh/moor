@@ -2,7 +2,19 @@
 
 A small second dock for macOS 13 or later. It sits next to Apple's Dock and needs no special permissions, except for window previews if you turn them on.
 
-You build Moor on your own Mac. First install Apple's free Command Line Tools, unless you already have them or Xcode, and wait for the installer to finish:
+## Install
+
+The easiest way is to [download Moor](https://github.com/trust-me-bruh/moor/releases/latest/download/Moor.dmg). It runs on Apple silicon and Intel Macs.
+
+1. Open the downloaded `Moor.dmg` and drag Moor onto Applications.
+2. Open Moor from Applications. macOS says it could not verify Moor, because Moor is not registered with Apple. Click Done.
+3. In System Settings, open Privacy & Security, scroll down to Security and click Open Anyway next to the message about Moor.
+
+To update, quit Moor from its menu, download it again and replace the one in Applications. Your settings stay, and so do the [window preview](#window-previews) permissions. macOS asks you to choose Open Anyway again.
+
+### Build it yourself
+
+First install Apple's free Command Line Tools, unless you already have them or Xcode, and wait for the installer to finish:
 
     xcode-select --install
 
@@ -13,13 +25,17 @@ Then download, build and open Moor in Terminal:
     ./build.sh
     open build/Moor.app
 
-Or let [Homebrew](https://brew.sh) download and build it:
+### Homebrew
+
+[Homebrew](https://brew.sh) downloads Moor and builds it on your Mac:
 
     brew tap trust-me-bruh/moor https://github.com/trust-me-bruh/moor
     brew install --HEAD trust-me-bruh/moor/moor
     open "$(brew --prefix moor)/Moor.app"
 
 To get the latest version later, run `brew upgrade --fetch-HEAD moor` and choose Restart Moor from its menu. macOS forgets the [window preview](#window-previews) permissions on every upgrade.
+
+## Features
 
 - Drag apps, files, folders or links onto the dock to add them. Right-click a tile to move or remove it.
 - Group apps in folders: right-click an app and choose Move to Folder, or drop apps from Finder onto a folder. Click a folder to open it, and right-click it to rename it or take it apart. These folders exist only in the dock and move nothing on disk.
@@ -63,6 +79,14 @@ If permissions are on in System Settings but do not work, macOS is still holding
 
     tccutil reset ScreenCapture io.github.jimmy1977.moor
     tccutil reset Accessibility io.github.jimmy1977.moor
+
+## Making the installer
+
+    ./make-installer.sh
+
+This makes `build/Moor.dmg`, for Apple silicon and Intel Macs. Attach it to a GitHub release under that exact name, because the download link above always points to `Moor.dmg` in the latest release.
+
+Make every released installer on a Mac with the same [signing](#signing) certificate. macOS then sees each version as the same app and people keep their permissions when they update. Keep a private backup of the signing folder, because a new certificate makes everyone allow Moor again. Anyone who gets the key could make an app that uses the permissions people gave Moor, so never put it in this repository or on GitHub.
 
 ## Tests
 
