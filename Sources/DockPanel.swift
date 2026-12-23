@@ -4,7 +4,7 @@ import Combine
 import SwiftUI
 
 /// Lets a click act on a tile straight away, although the dock never becomes the active window.
-private final class DockHostingView: NSHostingView<DockView> {
+final class DockHostingView: NSHostingView<DockView> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
@@ -24,7 +24,7 @@ final class DockPanelController {
     /// From the window's origin to the pointer, while the dock is being dragged.
     private var dragOffset: CGSize?
     private var dragStart: CGPoint?
-    private var isMovingDivider = false
+    private var isMovingTile = false
 
     /// Where the dock is when it shows and nothing is magnified.
     private var restFrame = NSRect.zero
@@ -63,9 +63,12 @@ final class DockPanelController {
         host.rootView.onDrag = { [weak self] start in self?.drag(from: start) }
         host.rootView.onDragEnd = { [weak self] in self?.endDrag() }
         host.rootView.onPointer = { [weak self] in self?.startMagnifying() }
-        host.rootView.onDividerDrag = { [weak self] moving in
-            if moving { self?.previews.close() }
-            self?.isMovingDivider = moving
+        host.rootView.onTileMove = { [weak self] moving in
+            if moving {
+                self?.folders.close()
+                self?.previews.close()
+            }
+            self?.isMovingTile = moving
         }
 
         // @Published sends before the value changes, so lay out on the next pass.
@@ -236,7 +239,7 @@ final class DockPanelController {
         guard !isDragging else { return }
 
         let oldPoint = magnifyPoint
-        if isMovingDivider && isPressed {
+        if isMovingTile && isPressed {
             magnifyPoint = nil
         } else if isPressed || folders.isOpen || RunLoop.main.currentMode == .eventTracking || (previews.isOpen && !isOver) {
             // Keep still for a click, and while something that points at a tile is open.
@@ -307,7 +310,7 @@ final class DockPanelController {
                 setHidden(false)
             }
         } else if shown.insetBy(dx: -margin * 2, dy: -margin * 2).contains(mouse)
-                    || (isMovingDivider && NSEvent.pressedMouseButtons & 1 == 1)
+                    || (isMovingTile && NSEvent.pressedMouseButtons & 1 == 1)
                     || magnifier.shape != nil || folders.isOpen || previews.isOpen || RunLoop.main.currentMode == .eventTracking {
             lastInside = Date()
         } else if Date().timeIntervalSince(lastInside) > 0.6 {
