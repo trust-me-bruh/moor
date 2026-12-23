@@ -257,7 +257,7 @@ final class PreviewPopover {
     private let store: DockStore
     private let popover = NSPopover()
     private var model: PreviewModel?
-    private weak var anchor: NSView?
+    private(set) weak var anchor: NSView?
     /// The tile the pointer is on, whether or not its preview has opened yet.
     private weak var hovered: NSView?
     private var openTask: Task<Void, Never>?
@@ -485,13 +485,8 @@ enum WindowRaiser {
         return app
     }
 
-    /// By id if macOS shares it. Apps such as Chrome give Accessibility other titles, and full-size windows are all in
-    /// the same place, so the rest is only for when it does not.
     static func match(_ target: AppWindow, in windows: [(element: AXUIElement, title: String, frame: CGRect?)]) -> Int? {
-        let ids = windows.map { id(of: $0.element) }
-        if let index = ids.firstIndex(of: target.id) { return index }
-        if !ids.isEmpty && !ids.contains(nil) { return nil }
-        return match(target, titles: windows.map(\.title), frames: windows.map(\.frame))
+        match(target, ids: windows.map { id(of: $0.element) }, titles: windows.map(\.title), frames: windows.map(\.frame))
     }
 
     private typealias GetWindow = @convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError
@@ -507,8 +502,11 @@ enum WindowRaiser {
         return id
     }
 
-    /// Goes by title and place, then by either one if only one window fits.
-    static func match(_ target: AppWindow, titles: [String], frames: [CGRect?]) -> Int? {
+    /// By id if macOS shares it. Apps such as Chrome give Accessibility other titles, and full-size windows are all in
+    /// the same place, so title and place are only for when it does not. Either one will do if only one window fits.
+    static func match(_ target: AppWindow, ids: [CGWindowID?], titles: [String], frames: [CGRect?]) -> Int? {
+        if let index = ids.firstIndex(of: target.id) { return index }
+        if !ids.isEmpty && !ids.contains(nil) { return nil }
         let samePlace = frames.indices.filter { index in
             guard let frame = frames[index] else { return false }
             return abs(frame.minX - target.frame.minX) < 2 && abs(frame.minY - target.frame.minY) < 2

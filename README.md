@@ -86,7 +86,7 @@ If permissions are on in System Settings but do not work, macOS is still holding
 
 Homebrew and the download link both give people the latest release, not what is on `main`.
 
-1. In the last pull request before the release, raise the version in `Info.plist` and set the same one in `Formula/moor.rb`, as `tag: "v0.6.1"`.
+1. In the last pull request before the release, raise the version in `Info.plist` and set the same one in `Formula/moor.rb`, as `tag: "v0.7.0"`.
 2. Merge it and [make the installer](#making-the-installer) from that commit.
 3. Publish a GitHub release from the same commit, with that tag and `Moor.dmg` attached. Do this right after merging, because Homebrew cannot install Moor until the tag exists.
 
@@ -104,9 +104,9 @@ Run the unit tests after a change:
 
     ./test.sh
 
-They cover saved settings, clicking and moving tiles, dividers and folders, and the dock's size and position. They show no windows and leave your own dock's settings alone. GitHub runs them on every pull request and also builds the app. The ones that click and drag need a dock on the screen, so they run only there.
+They cover saved settings, clicking and moving tiles, dividers and folders, window previews, and the dock's size and position. They show no windows and leave your own dock's settings alone. GitHub runs them on every pull request and also builds the app. The ones that click, drag or open a preview need a window on the screen, so they run only there.
 
-Every pull request also has to raise the version in `Info.plist`, or its check fails. Run `./check-version.sh` to see whether yours does.
+Every pull request also has to raise the version in `Info.plist`, or its check fails. Versions have three numbers and follow [semantic versioning](https://semver.org): raise the middle one for a new feature (0.7.0 to 0.8.0), and the last one for a fix or other small change (0.7.0 to 0.7.1). Run `./check-version.sh` to see whether yours does.
 
 ## Support
 
