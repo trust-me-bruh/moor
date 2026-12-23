@@ -86,7 +86,7 @@ If permissions are on in System Settings but do not work, macOS is still holding
 
 Homebrew and the download link both give people the latest release, not what is on `main`.
 
-1. In the last pull request before the release, raise the version in `Info.plist` and set the same one in `Formula/moor.rb`, as `tag: "v0.5.1"`.
+1. In the last pull request before the release, raise the version in `Info.plist` and set the same one in `Formula/moor.rb`, as `tag: "v0.6.1"`.
 2. Merge it and [make the installer](#making-the-installer) from that commit.
 3. Publish a GitHub release from the same commit, with that tag and `Moor.dmg` attached. Do this right after merging, because Homebrew cannot install Moor until the tag exists.
 

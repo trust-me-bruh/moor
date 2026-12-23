@@ -132,7 +132,7 @@ final class PreviewModel: ObservableObject {
         return Set(titled.filter { window in
             let spaces = WindowSpaces.holding(window.windowID)
             if !showing.isEmpty && !spaces.isEmpty && showing.isDisjoint(with: spaces) { return true }
-            return WindowRaiser.match(AppWindow(window), titles: listed.map(\.title), frames: listed.map(\.frame)) != nil
+            return WindowRaiser.match(AppWindow(window), in: listed) != nil
         }.map(\.windowID))
     }
 
@@ -320,10 +320,10 @@ final class PreviewPopover {
             // With the pictures in hand, the preview opens at its final size instead of growing.
             await next.refresh(processes: store.processes(of: item), scale: scale)
             guard !Task.isCancelled else { return }
-            guard !next.windows.isEmpty else { return close() }
+            guard !next.windows.isEmpty else { return hide() }
         }
         guard let window = tile.window, window.isVisible, hovered === tile else { return }
-        close()
+        hide()
 
         let contents = PreviewContents(model: next, isVertical: store.config.isVertical, onPick: { [weak self] in
             self?.pick($0)
@@ -371,7 +371,7 @@ final class PreviewPopover {
                 guard !Task.isCancelled, let self, self.model === shown else { return }
                 await shown.refresh(processes: self.store.processes(of: shown.item), scale: scale)
                 guard !Task.isCancelled, self.model === shown else { return }
-                guard !shown.windows.isEmpty else { return self.close() }
+                guard !shown.windows.isEmpty else { return self.hide() }
                 // SwiftUI applies the change on the next pass, so measure after it.
                 await Task.yield()
                 host.layoutSubtreeIfNeeded()
@@ -384,6 +384,11 @@ final class PreviewPopover {
 
     func close() {
         openTask?.cancel()
+        hide()
+    }
+
+    /// Leaves a preview that is about to open alone. Moving to the next tile closes one while the other gets ready.
+    private func hide() {
         guard isOpen else { return }
         model = nil
         anchor = nil
@@ -413,14 +418,14 @@ final class PreviewPopover {
     }
 
     private func checkPointer() {
-        guard let anchor, let window = anchor.window, window.isVisible, window.alphaValue > 0 else { return close() }
+        guard let anchor, let window = anchor.window, window.isVisible, window.alphaValue > 0 else { return hide() }
         let tile = window.convertToScreen(anchor.convert(anchor.bounds, to: nil)).insetBy(dx: -6, dy: -6)
         let preview = popover.contentViewController?.view.window?.frame ?? .zero
         let mouse = NSEvent.mouseLocation
         if tile.contains(mouse) || preview.insetBy(dx: -6, dy: -6).contains(mouse) {
             lastInside = Date()
         } else if Date().timeIntervalSince(lastInside) > 0.35 {
-            close()
+            hide()
         }
     }
 
@@ -455,7 +460,7 @@ enum WindowRaiser {
     static func raise(_ target: AppWindow, of processes: Set<pid_t>) -> Bool {
         for process in processes {
             let windows = windows(of: process)
-            guard let index = match(target, titles: windows.map(\.title), frames: windows.map(\.frame)) else { continue }
+            guard let index = match(target, in: windows) else { continue }
             let window = windows[index].element
             if value(kAXMinimizedAttribute, of: window) as? Bool == true {
                 AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
@@ -480,7 +485,29 @@ enum WindowRaiser {
         return app
     }
 
-    /// Accessibility does not share window ids, so go by title and place, then by either one if only one window fits.
+    /// By id if macOS shares it. Apps such as Chrome give Accessibility other titles, and full-size windows are all in
+    /// the same place, so the rest is only for when it does not.
+    static func match(_ target: AppWindow, in windows: [(element: AXUIElement, title: String, frame: CGRect?)]) -> Int? {
+        let ids = windows.map { id(of: $0.element) }
+        if let index = ids.firstIndex(of: target.id) { return index }
+        if !ids.isEmpty && !ids.contains(nil) { return nil }
+        return match(target, titles: windows.map(\.title), frames: windows.map(\.frame))
+    }
+
+    private typealias GetWindow = @convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError
+    /// Not public either, so it is looked up by name like the Spaces.
+    private static let getWindow: GetWindow? = {
+        let everywhere = UnsafeMutableRawPointer(bitPattern: -2)
+        return dlsym(everywhere, "_AXUIElementGetWindow").map { unsafeBitCast($0, to: GetWindow.self) }
+    }()
+
+    private static func id(of window: AXUIElement) -> CGWindowID? {
+        var id: CGWindowID = 0
+        guard let getWindow, getWindow(window, &id) == .success, id != 0 else { return nil }
+        return id
+    }
+
+    /// Goes by title and place, then by either one if only one window fits.
     static func match(_ target: AppWindow, titles: [String], frames: [CGRect?]) -> Int? {
         let samePlace = frames.indices.filter { index in
             guard let frame = frames[index] else { return false }

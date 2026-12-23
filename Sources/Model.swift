@@ -396,10 +396,12 @@ final class DockStore: ObservableObject {
 
     private func refreshRunning() {
         var seen = Set<String>()
-        runningApps = NSWorkspace.shared.runningApplications
+        let running = NSWorkspace.shared.runningApplications
             .filter { $0.activationPolicy == .regular }
             .compactMap { $0.bundleURL.map { Self.resolved($0.path) } }
             .filter { seen.insert($0).inserted }
+        // macOS also reports background helpers, which are not on the dock and should not disturb it.
+        if running != runningApps { runningApps = running }
     }
 
     private func save() {
