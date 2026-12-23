@@ -112,7 +112,11 @@ nav a{text-decoration:none;min-height:44px;display:flex;align-items:center}nav a
 .perm .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px 56px}
 .perm div p+p{margin-top:12px}
 #install{background:var(--red);color:#fff;padding-block:clamp(40px,5.5vw,80px)}
-.ways{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:36px 48px;margin-top:30px}
+.get{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:24px 48px;margin-top:30px}
+.get .btn{min-height:60px;padding-inline:30px;font-size:20px}.get p{margin-top:12px}
+.get ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 32px;margin:0;padding:0;list-style:none}.get li{border-top:3px solid #fff;padding-top:12px}.get li b{display:block;font-size:19px}
+.or{margin-top:52px;font-size:24px}
+.ways{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:36px 48px;margin-top:20px}
 .ways>div{display:flex;flex-direction:column}
 .ways p{margin:6px 0 14px}
 .code{position:relative;background:#062a4d;border-radius:14px;flex:1}
@@ -123,8 +127,8 @@ footer{background:var(--deep2);color:#fff;padding-block:34px}
 footer .in{display:flex;flex-wrap:wrap;gap:6px 28px;align-items:center}
 footer b{display:flex;align-items:center;gap:10px;margin-right:auto;font-size:20px}footer img{width:44px}
 footer a{min-height:44px;display:flex;align-items:center}
-@media(max-width:860px){.quad .wide{grid-template-columns:minmax(0,1fr)}.quad,.paint .in,.perm .in,.ways{grid-template-columns:minmax(0,1fr)}.also dl{grid-template-columns:repeat(2,minmax(0,1fr))}.stage{margin-top:24px;height:270px}#s1{height:316px}.paint .stage{margin-top:0}}
-@media(max-width:560px){.also dl{grid-template-columns:minmax(0,1fr);gap:22px}#top nav{gap:16px}#top nav .x{display:none}.say p{font-size:17px;margin:12px 0 18px}#top{height:max(100svh,740px);max-height:800px}#scene{top:auto;height:56%}}
+@media(max-width:860px){.quad .wide{grid-template-columns:minmax(0,1fr)}.quad,.paint .in,.perm .in,.ways,.get{grid-template-columns:minmax(0,1fr)}.also dl{grid-template-columns:repeat(2,minmax(0,1fr))}.stage{margin-top:24px;height:270px}#s1{height:316px}.paint .stage{margin-top:0}}
+@media(max-width:560px){.also dl{grid-template-columns:minmax(0,1fr);gap:22px}.get ol{grid-template-columns:minmax(0,1fr)}#top nav{gap:16px}#top nav .x{display:none}.say p{font-size:17px;margin:12px 0 18px}#top{height:max(100svh,740px);max-height:800px}#scene{top:auto;height:56%}}
 @media(prefers-reduced-motion:reduce){#bob{animation:none}html{scroll-behavior:auto}}
 </style>
 </head>
@@ -207,9 +211,12 @@ footer a{min-height:44px;display:flex;align-items:center}
 <div><dt>Settings you can read</dt><dd>Everything is saved in one plain JSON file on your Mac.</dd></div>
 </dl></div></section>
 
-<section class="perm pad"><div class="in"><h2>It asks for nothing to get started</h2><div><p>Moor needs no special permissions. Only window previews do, and only if you turn them on: Screen Recording to see the windows, and Accessibility to open the exact one you click.</p><p>Preview pictures are taken only while a preview is opening or open. They stay in memory and are never saved or sent anywhere.</p></div></div></section>
+<section class="perm pad"><div class="in"><h2>No special permissions to get started</h2><div><p>Only window previews need any, and only if you turn them on: Screen Recording to see the windows, and Accessibility to open the exact one you click.</p><p>Preview pictures are taken only while a preview is opening or open. They stay in memory and are never saved or sent anywhere.</p></div></div></section>
 
-<section id="install" class="pad"><div class="in"><h2>Install Moor</h2><div class="ways">
+<section id="install" class="pad"><div class="in"><h2>Install Moor</h2>
+<div class="get"><div><a class="btn plain" href="https://github.com/trust-me-bruh/moor/releases/latest/download/Moor.dmg">Download Moor</a><p>Moor is for macOS 27.</p></div>
+<ol><li><b>Drag it in.</b> Open the downloaded Moor.dmg and drag Moor onto Applications.</li><li><b>Open it once.</b> macOS says it could not verify Moor, because Moor isn’t registered with Apple. Click Done.</li><li><b>Allow it.</b> In System Settings, open Privacy &amp; Security, scroll down to Security and click Open Anyway. You do this again for each new version.</li></ol></div>
+<h3 class="or">Or build it on your Mac</h3><div class="ways">
 <div><h3>With Homebrew</h3><p>Homebrew downloads Moor and builds it on your Mac.</p><div class="code"><button>Copy</button><pre tabindex="0">brew tap trust-me-bruh/moor https://github.com/trust-me-bruh/moor
 brew install --HEAD trust-me-bruh/moor/moor
 open "$(brew --prefix moor)/Moor.app"</pre></div></div>
@@ -217,7 +224,7 @@ open "$(brew --prefix moor)/Moor.app"</pre></div></div>
 cd moor
 ./build.sh
 open build/Moor.app</pre></div></div></div>
-<p class="req">Moor is for macOS 27. If you don’t have the Command Line Tools yet, run <code>xcode-select --install</code> first.</p></div></section>
+<p class="req">If you don’t have the Command Line Tools yet, run <code>xcode-select --install</code> first.</p></div></section>
 </main>
 <footer class="pad"><div class="in"><b><img src="icon.svg" alt=""><span>Moor</span></b><a href="https://github.com/trust-me-bruh/moor">GitHub</a><a href="https://github.com/sponsors/trust-me-bruh">Sponsor Moor</a><a href="https://github.com/trust-me-bruh/moor/blob/main/LICENSE">MIT license</a></div></footer>
 
