@@ -96,6 +96,8 @@ Run the unit tests after a change:
 
 They cover saved settings, moving tiles, dividers and folders, and the dock's size and position. They open no windows and leave your own dock's settings alone. GitHub runs them on every pull request and also builds the app.
 
+Every pull request also has to raise the version in `Info.plist`, or its check fails. Run `./check-version.sh` to see whether yours does.
+
 ## Support
 
 If you find Moor useful, you can [sponsor its development on GitHub](https://github.com/sponsors/trust-me-bruh), or choose Sponsor Moor from the dots or the menu bar icon.
