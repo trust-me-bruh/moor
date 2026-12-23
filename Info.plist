@@ -5,6 +5,7 @@
     <key>CFBundleName</key><string>Moor</string>
     <key>CFBundleIdentifier</key><string>io.github.jimmy1977.moor</string>
     <key>CFBundleExecutable</key><string>Moor</string>
+    <key>CFBundleIconFile</key><string>Moor</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.1</string>
     <key>CFBundleVersion</key><string>1</string>
