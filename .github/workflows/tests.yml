@@ -19,12 +19,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      # The checkout is the pull request already merged into main, so the commit before it is main itself.
+      # The checkout is the pull request already merged into develop, so the commit before it is develop itself.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2
           persist-credentials: false
-      - name: Compare the version with main
+      - name: Compare the version with develop
         run: ./check-version.sh HEAD^1
 
   test:
