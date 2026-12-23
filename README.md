@@ -12,7 +12,7 @@ A small second dock for macOS 13 or later. It sits next to Apple's Dock and need
 - Right-click an open app to quit it. On macOS 15 or later, hold Option to force quit.
 - See an open app's windows by resting the pointer on its tile, on the dock or in an open folder, and click one to bring it forward. Turn this on with Show Window Previews from the dots or the menu bar icon. See [Window previews](#window-previews).
 - Drag the dock by anything but a divider to put it anywhere, on any display. Position in the menu bar icon puts it back on an edge.
-- Make it vertical or horizontal wherever it sits, from the same Position menu or by clicking the dots at the end of the dock. The dots also restart or quit Moor. Icons shrink if the dock would not fit on the display.
+- Make it vertical or horizontal wherever it sits, from the same Position menu or by clicking the dots at the end of the dock. The dots also restart or quit Moor, and show which version and build is running. Icons shrink if the dock would not fit on the display.
 - Switch setups with Control-Option-1 to 9, or from the menu bar icon.
 - The menu bar icon also has position, icon size, auto-hide, window previews, links, dividers, and the clock and battery widgets.
 
