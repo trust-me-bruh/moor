@@ -42,7 +42,7 @@ Pictures are taken only while a preview is opening or open, about once a second.
 
 ## Support
 
-If you find Moor useful, you can [sponsor its development on GitHub](https://github.com/sponsors/trust-me-bruh).
+If you find Moor useful, you can [sponsor its development on GitHub](https://github.com/sponsors/trust-me-bruh), or choose Sponsor Moor from the dots or the menu bar icon.
 
 ## License
 
