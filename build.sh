@@ -7,6 +7,9 @@ app="build/Moor.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Info.plist "$app/Contents/Info.plist"
 cp Icon/Moor.icns "$app/Contents/Resources/Moor.icns"
+# Info.plist sets the version once, as CFBundleShortVersionString. macOS also wants it as the build number.
+version="$(plutil -extract CFBundleShortVersionString raw Info.plist)"
+plutil -insert CFBundleVersion -string "$version" "$app/Contents/Info.plist"
 plutil -insert MoorBuildDate -date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$app/Contents/Info.plist"
 # The menus show the commit, marked when the build has changes that are not in it.
 if commit="$(git rev-parse --short HEAD 2>/dev/null)"; then
