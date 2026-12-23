@@ -14,8 +14,13 @@ if commit="$(git rev-parse --short HEAD 2>/dev/null)"; then
 fi
 swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos13.0" \
     Sources/*.swift -o "$app/Contents/MacOS/Moor"
-# With the certificate from setup-signing.sh, macOS sees every build as the same app and keeps its permissions.
-# Without it, "-" signs the build for this Mac only.
-identity="$(security find-identity -p codesigning | awk '/"Moor Signing"/ { id = $2 } END { print id }')"
-codesign --force --sign "${identity:--}" "$app"
+signing="$HOME/Library/Application Support/Moor/signing"
+if [ -e "$signing/moor.keychain-db" ]; then
+    # With the certificate from setup-signing.sh, macOS sees every build as the same app and keeps its permissions.
+    security unlock-keychain -p "$(cat "$signing/password")" "$signing/moor.keychain-db"
+    codesign --force --keychain "$signing/moor.keychain-db" --sign "Moor Signing" "$app"
+else
+    # Signed for this Mac only, and macOS sees every build as a different app.
+    codesign --force --sign - "$app"
+fi
 echo "Built $PWD/$app"
