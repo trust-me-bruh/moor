@@ -248,7 +248,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         store.setBackground((sender.representedObject as? Int).map { DockColor.presets[$0].color })
     }
 
-    @objc private func pickBackground() { BackgroundPicker.shared.open(store) }
+    @objc private func pickBackground() { CustomColorPicker.shared.pickBackground(of: store) }
 
     @objc private func toggleAutoHide() { store.update { $0.autoHide.toggle() } }
 

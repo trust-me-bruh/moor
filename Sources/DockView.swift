@@ -255,7 +255,7 @@ struct DockView: View {
         case .divider:
             DividerLine(size: size, isVertical: isVertical, isMoving: movingDivider?.id == item.id,
                         isStrong: needsContrast,
-                        highlight: highlight)
+                        highlight: highlight, color: item.color)
                 .gesture(dividerDrag(item))
                 .help("Drag to move this divider")
                 .accessibilityElement()
@@ -284,19 +284,26 @@ struct DividerLine: View {
     /// For a background that can be close to the line's own shade.
     var isStrong = false
     var highlight = Color.accentColor
+    /// Set when one was picked for this divider, which also makes it thicker.
+    var color: DockColor?
     @Environment(\.colorScheme) private var colorScheme
     @ViewState private var isHovering = false
 
     var body: some View {
+        let thickness: CGFloat = color == nil ? 2 : 4
         Capsule()
-            .fill(isMoving || isHovering ? highlight : Color.primary.opacity(isStrong ? 0.85 : 0.65))
+            .fill(isMoving || isHovering ? highlight
+                                         : color?.color ?? Color.primary.opacity(isStrong ? 0.85 : 0.65))
             // The dock is see-through, so a faint edge in the opposite shade keeps the line clear on any wallpaper.
             .background {
-                Capsule().fill((colorScheme == .dark ? Color.black : Color.white).opacity(0.35)).padding(-1)
+                // A picked color can match the background, so its edge is stronger and goes by the color itself.
+                let isLight = color.map { !$0.isDark } ?? (colorScheme == .dark)
+                Capsule().fill((isLight ? Color.black : Color.white).opacity(color == nil ? 0.35 : 0.6)).padding(-1)
             }
-            .frame(width: isVertical ? size * 0.8 : 2, height: isVertical ? 2 : size * 0.8)
+            .frame(width: isVertical ? size * 0.8 : thickness, height: isVertical ? thickness : size * 0.8)
             .edged()
-            .padding(isVertical ? .vertical : .horizontal, 6)
+            // Takes the same room whatever the thickness.
+            .padding(isVertical ? .vertical : .horizontal, 7 - thickness / 2)
             // As wide as the icons and reaching into the gaps beside it, so a thin line is easy to grab.
             .frame(width: isVertical ? size : nil, height: isVertical ? nil : size)
             .contentShape(Rectangle().inset(by: -4))

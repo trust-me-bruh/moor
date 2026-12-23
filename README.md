@@ -23,7 +23,7 @@ To get the latest version later, run `brew upgrade --fetch-HEAD moor` and choose
 
 - Drag apps, files, folders or links onto the dock to add them. Right-click a tile to move or remove it.
 - Group apps in folders: right-click an app and choose Move to Folder, or drop apps from Finder onto a folder. Click a folder to open it, and right-click it to rename it or take it apart. These folders exist only in the dock and move nothing on disk.
-- Separate tiles with dividers: right-click a tile to add one on either side of it, or choose Add Divider from the dots at the end of the dock. Drag a divider to move it, or right-click it to move or remove it.
+- Separate tiles with dividers: right-click a tile to add one on either side of it, or choose Add Divider from the dots at the end of the dock. Drag a divider to move it, or right-click it to move it, remove it or give it a color.
 - Open apps that are not pinned appear after a divider. Right-click one to keep it in the dock.
 - Right-click an open app to quit it. On macOS 15 or later, hold Option to force quit.
 - See an open app's windows by resting the pointer on its tile, on the dock or in an open folder, and click one to bring it forward. Turn this on with Show Window Previews from the dots or the menu bar icon. See [Window previews](#window-previews).
