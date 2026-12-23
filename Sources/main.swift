@@ -113,6 +113,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.tag = size
             item.state = Double(size) == store.config.iconSize ? .on : .off
         }
+        add("Magnify Icons", #selector(toggleMagnification), to: menu).state =
+            store.config.magnifies ? .on : .off
         let colors = submenu("Background Color", in: menu)
         add("See-Through", #selector(setBackground(_:)), to: colors).state =
             store.config.background == nil ? .on : .off
@@ -223,6 +225,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func setSize(_ sender: NSMenuItem) {
         store.update { $0.iconSize = Double(sender.tag) }
     }
+
+    @objc private func toggleMagnification() { store.update { $0.magnification = !$0.magnifies } }
 
     /// The menu item holds the number of its preset, or nothing for see-through.
     @objc private func setBackground(_ sender: NSMenuItem) {
