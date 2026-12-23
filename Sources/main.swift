@@ -9,12 +9,14 @@ enum AppControl {
         return FileManager.default.fileExists(atPath: String(linked)) ? String(linked) : path
     }
 
+    @MainActor static func restart() { quit(andOpen: pathToReopen) }
+
     /// Hands over to a small helper that waits for this copy to quit, so two docks never show at once.
-    @MainActor static func restart() {
+    @MainActor static func quit(andOpen path: String) {
         let helper = Process()
         helper.executableURL = URL(fileURLWithPath: "/bin/sh")
         helper.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.1; done; exec /usr/bin/open \"$2\"",
-                            "sh", String(ProcessInfo.processInfo.processIdentifier), pathToReopen]
+                            "sh", String(ProcessInfo.processInfo.processIdentifier), path]
         do {
             try helper.run()
             NSApp.terminate(nil)
@@ -249,7 +251,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
 let app = NSApplication.shared
 // Top-level code runs on the main thread. Kept global because NSApplication holds its delegate weakly.
-let delegate = MainActor.assumeIsolated { AppDelegate() }
+let delegate = MainActor.assumeIsolated { () -> any NSApplicationDelegate in
+    if Installer.isNeeded() { return InstallerDelegate() }
+    return AppDelegate()
+}
 app.delegate = delegate
 app.setActivationPolicy(.accessory)
 app.run()

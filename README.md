@@ -6,11 +6,13 @@ A small second dock for macOS 13 or later. It sits next to Apple's Dock and need
 
 The easiest way is to [download Moor](https://github.com/trust-me-bruh/moor/releases/latest/download/Moor.dmg). It runs on Apple silicon and Intel Macs.
 
-1. Open the downloaded `Moor.dmg` and drag Moor onto Applications.
-2. Open Moor from Applications. macOS says it could not verify Moor, because Moor is not registered with Apple. Click Done.
-3. In System Settings, open Privacy & Security, scroll down to Security and click Open Anyway next to the message about Moor.
+1. Open the downloaded `Moor.dmg` and double-click Moor. macOS says it could not verify Moor, because Moor is not registered with Apple. Click Done.
+2. In System Settings, open Privacy & Security, scroll down to Security and click Open Anyway next to the message about Moor.
+3. Click Install. Moor goes into Applications and opens.
 
-To update, quit Moor from its menu, download it again and replace the one in Applications. Your settings stay, and so do the [window preview](#window-previews) permissions. macOS asks you to choose Open Anyway again.
+To update, download it again and do the same. The Moor that is open quits, and the new one opens in its place. Your settings stay, and so do the [window preview](#window-previews) permissions.
+
+You can also drag Moor onto Applications yourself. When you update that way, quit Moor from its menu first.
 
 ### Build it yourself
 

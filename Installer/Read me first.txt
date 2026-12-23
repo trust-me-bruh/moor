@@ -1,9 +1,9 @@
-Install Moor
+Install or update Moor
 
-1. Drag Moor onto the Applications folder next to it.
-2. Open Moor from Applications. macOS says it could not verify Moor, because Moor is not registered with Apple. Click Done.
-3. Open System Settings, choose Privacy & Security, and scroll down to Security. Click Open Anyway next to the message about Moor, and confirm.
+1. Double-click Moor. macOS says it could not verify Moor, because Moor is not registered with Apple. Click Done.
+2. Open System Settings, choose Privacy & Security, and scroll down to Security. Click Open Anyway next to the message about Moor, and confirm.
+3. Click Install. Moor goes into Applications and opens. If an older Moor is open, it quits first. Your settings stay.
 
 You do this once for each version you download.
 
-To update, quit Moor from its menu first. Then drag the new version onto Applications and choose Replace.
+If that does not work, quit Moor from its menu, drag Moor onto the Applications folder next to it, and open it from there.
