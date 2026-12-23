@@ -1,7 +1,14 @@
 #!/bin/bash
 # Builds "build/Moor.app". Needs Xcode or its Command Line Tools (xcode-select --install).
+# It runs on this Mac's kind of processor, or on Apple silicon and Intel with --universal.
 set -euo pipefail
 cd "$(dirname "$0")"
+
+case "${1-}" in
+    "") processors=("$(uname -m)") ;;
+    --universal) processors=(arm64 x86_64) ;;
+    *) echo "Usage: ./build.sh [--universal]" >&2; exit 1 ;;
+esac
 
 app="build/Moor.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
@@ -16,8 +23,13 @@ if commit="$(git rev-parse --short HEAD 2>/dev/null)"; then
     [ -z "$(git status --porcelain)" ] || commit="$commit + changes"
     plutil -insert MoorCommit -string "$commit" "$app/Contents/Info.plist"
 fi
-swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos13.0" \
-    Sources/*.swift -o "$app/Contents/MacOS/Moor"
+parts=()
+for processor in "${processors[@]}"; do
+    swiftc -O -swift-version 5 -target "$processor-apple-macos13.0" Sources/*.swift -o "build/Moor-$processor"
+    parts+=("build/Moor-$processor")
+done
+lipo -create "${parts[@]}" -output "$app/Contents/MacOS/Moor"
+rm "${parts[@]}"
 signing="$HOME/Library/Application Support/Moor/signing"
 if [ -e "$signing/moor.keychain-db" ]; then
     # With the certificate from setup-signing.sh, macOS sees every build as the same app and keeps its permissions.
