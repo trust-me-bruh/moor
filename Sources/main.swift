@@ -107,14 +107,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         position.addItem(.separator())
         // No action, so it shows as a greyed-out hint.
         position.addItem(NSMenuItem(title: "Or drag the dock anywhere", action: nil, keyEquivalent: ""))
-        let sizes = submenu("Icon Size", in: menu)
-        for (title, size) in [("Small", 36), ("Medium", 48), ("Large", 64)] {
+        let sizes = submenu("Dock Size", in: menu)
+        for (title, size) in DockConfig.sizes {
             let item = add(title, #selector(setSize(_:)), to: sizes)
-            item.tag = size
-            item.state = Double(size) == store.config.iconSize ? .on : .off
+            item.representedObject = size
+            item.state = size == store.config.iconSize ? .on : .off
         }
         let colors = submenu("Background Color", in: menu)
-        add("See-Through", #selector(setBackground(_:)), to: colors).state =
+        add("Default", #selector(setBackground(_:)), to: colors).state =
             store.config.background == nil ? .on : .off
         colors.addItem(.separator())
         for (index, preset) in DockColor.presets.enumerated() {
@@ -125,6 +125,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         colors.addItem(.separator())
         add("Custom…", #selector(pickBackground), to: colors).state = store.hasCustomBackground ? .on : .off
+        let transparencies = submenu("Transparency", in: menu)
+        for (title, value) in DockConfig.transparencies {
+            let item = add(title, #selector(setTransparency(_:)), to: transparencies)
+            item.representedObject = value
+            item.state = value == store.config.transparency ?? 0 ? .on : .off
+        }
         add("Show Open Apps", #selector(toggleRunningApps), to: menu).state =
             store.config.showRunningApps ? .on : .off
         if PreviewAccess.isSupported {
@@ -224,10 +230,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func setSize(_ sender: NSMenuItem) {
-        store.update { $0.iconSize = Double(sender.tag) }
+        guard let size = sender.representedObject as? Double else { return }
+        store.update { $0.iconSize = size }
     }
 
-    /// The menu item holds the number of its preset, or nothing for see-through.
+    @objc private func setTransparency(_ sender: NSMenuItem) {
+        guard let value = sender.representedObject as? Double else { return }
+        store.update { $0.transparency = value }
+    }
+
+    /// The menu item holds the number of its preset, or nothing for the default.
     @objc private func setBackground(_ sender: NSMenuItem) {
         store.setBackground((sender.representedObject as? Int).map { DockColor.presets[$0].color })
     }

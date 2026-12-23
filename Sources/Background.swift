@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The dock's background color. Without one, the dock is see-through and follows light and dark mode.
+/// The dock's background color. Without one, the dock is frosted and follows light and dark mode.
 struct DockColor: Codable, Equatable {
     var red: Double
     var green: Double
@@ -61,7 +61,7 @@ struct BackgroundMenu: View {
     var body: some View {
         let current = store.config.background
         Menu("Background Color") {
-            choice("See-Through", isOn: current == nil) { store.setBackground(nil) }
+            choice("Default", isOn: current == nil) { store.setBackground(nil) }
             Divider()
             ForEach(DockColor.presets, id: \.name) { preset in
                 Toggle(isOn: Binding(get: { current == preset.color },
@@ -77,6 +77,74 @@ struct BackgroundMenu: View {
     private func choice(_ title: String, isOn: Bool, action: @escaping () -> Void) -> some View {
         Toggle(title, isOn: Binding(get: { isOn }, set: { _ in action() }))
     }
+}
+
+/// The dock's size and transparency choices, in its own menu.
+struct LookMenus: View {
+    @ObservedObject var store: DockStore
+
+    var body: some View {
+        Menu("Dock Size") {
+            ForEach(DockConfig.sizes, id: \.name) { size in
+                Toggle(size.name, isOn: Binding(get: { store.config.iconSize == size.iconSize },
+                                                set: { _ in store.update { $0.iconSize = size.iconSize } }))
+            }
+        }
+        BackgroundMenu(store: store)
+        Menu("Transparency") {
+            ForEach(DockConfig.transparencies, id: \.name) { choice in
+                Toggle(choice.name, isOn: Binding(get: { store.config.transparency ?? 0 == choice.value },
+                                                  set: { _ in store.update { $0.transparency = choice.value } }))
+            }
+        }
+    }
+}
+
+/// Draws the frosted layer and the color on it. Icons and text are not part of it, so they stay solid.
+struct DockBackground<Outline: InsettableShape>: View {
+    let shape: Outline
+    let color: DockColor?
+    let transparency: Double
+
+    var body: some View {
+        let kept = 1 - transparency
+        let tint = (color?.opacity ?? 0) * kept
+        // The color covers part of the frosted layer, so that layer fades by whatever makes both together let the
+        // chosen share of the wallpaper through. Under a solid color it would only make things hazy.
+        let frost = transparency == 0 ? 1 : kept * (1 - (color?.opacity ?? 0)) / (1 - tint)
+        ZStack {
+            shape.fill(.ultraThinMaterial).opacity(frost)
+            if let color { shape.fill(color.color).opacity(kept) }
+        }
+    }
+}
+
+/// How strongly text and lines are edged in the opposite shade. The wallpaper shows through a transparent dock, and
+/// can be as light or as dark as they are.
+private struct EdgeStrength: EnvironmentKey {
+    static let defaultValue = 0.0
+}
+
+extension EnvironmentValues {
+    var edgeStrength: Double {
+        get { self[EdgeStrength.self] }
+        set { self[EdgeStrength.self] = newValue }
+    }
+}
+
+private struct Edged: ViewModifier {
+    @Environment(\.edgeStrength) private var strength
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        let shade = (colorScheme == .dark ? Color.black : Color.white).opacity(strength)
+        content.shadow(color: shade, radius: 1).shadow(color: shade, radius: 1)
+    }
+}
+
+extension View {
+    /// Keeps text and lines clear on a transparent dock.
+    func edged() -> some View { modifier(Edged()) }
 }
 
 /// Lets the Mac's color picker set the background. The dock changes as you pick.

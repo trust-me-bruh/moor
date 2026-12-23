@@ -20,6 +20,7 @@ struct FolderTile: View {
                 Circle()
                     .fill(Color.primary.opacity(store.isRunning(folder) ? 0.7 : 0))
                     .frame(width: 4, height: 4)
+                    .edged()
             }
             .contentShape(Rectangle())
         }
