@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The dock's background color. Without one, the dock is frosted and follows light and dark mode.
+/// A color for the dock's background or a divider. Without one, the background is frosted and follows light and dark mode.
 struct DockColor: Codable, Equatable {
     var red: Double
     var green: Double
@@ -13,6 +13,13 @@ struct DockColor: Codable, Equatable {
         ("Red", DockColor(hex: 0xB3362F)), ("Orange", DockColor(hex: 0xE08A2E)), ("Yellow", DockColor(hex: 0xF2CF5B)),
         ("Green", DockColor(hex: 0x3B7D52)), ("Blue", DockColor(hex: 0x2B5C9E)), ("Purple", DockColor(hex: 0x6A4A9C)),
         ("Pink", DockColor(hex: 0xE59AB5)),
+    ]
+
+    /// Brighter than the backgrounds, so a thin line stands out.
+    static let dividerPresets: [(name: String, color: DockColor)] = [
+        ("Red", DockColor(hex: 0xFF453A)), ("Orange", DockColor(hex: 0xFF9F0A)), ("Yellow", DockColor(hex: 0xFFD60A)),
+        ("Green", DockColor(hex: 0x30D158)), ("Blue", DockColor(hex: 0x0A84FF)), ("Purple", DockColor(hex: 0xBF5AF2)),
+        ("Pink", DockColor(hex: 0xFF6FA5)), ("White", DockColor(hex: 0xFFFFFF)), ("Black", DockColor(hex: 0x000000)),
     ]
 
     private init(hex: Int) {
@@ -54,23 +61,25 @@ struct DockColor: Codable, Equatable {
     }
 }
 
-/// The Background Color choices in the dock's own menu.
-struct BackgroundMenu: View {
-    @ObservedObject var store: DockStore
+/// A menu of colors, with the default first and any other color last.
+struct ColorMenu: View {
+    let title: String
+    let presets: [(name: String, color: DockColor)]
+    let current: DockColor?
+    let pick: (DockColor?) -> Void
+    let pickCustom: () -> Void
 
     var body: some View {
-        let current = store.config.background
-        Menu("Background Color") {
-            choice("Default", isOn: current == nil) { store.setBackground(nil) }
+        Menu(title) {
+            choice("Default", isOn: current == nil) { pick(nil) }
             Divider()
-            ForEach(DockColor.presets, id: \.name) { preset in
-                Toggle(isOn: Binding(get: { current == preset.color },
-                                     set: { _ in store.setBackground(preset.color) })) {
+            ForEach(presets, id: \.name) { preset in
+                Toggle(isOn: Binding(get: { current == preset.color }, set: { _ in pick(preset.color) })) {
                     Label { Text(preset.name) } icon: { Image(nsImage: preset.color.swatch) }
                 }
             }
             Divider()
-            choice("Custom…", isOn: store.hasCustomBackground) { BackgroundPicker.shared.open(store) }
+            choice("Custom…", isOn: current.map { !presets.map(\.color).contains($0) } ?? false, action: pickCustom)
         }
     }
 
@@ -90,7 +99,8 @@ struct LookMenus: View {
                                                 set: { _ in store.update { $0.iconSize = size.iconSize } }))
             }
         }
-        BackgroundMenu(store: store)
+        ColorMenu(title: "Background Color", presets: DockColor.presets, current: store.config.background,
+                  pick: { store.setBackground($0) }, pickCustom: { CustomColorPicker.shared.pickBackground(of: store) })
         Menu("Transparency") {
             ForEach(DockConfig.transparencies, id: \.name) { choice in
                 Toggle(choice.name, isOn: Binding(get: { store.config.transparency ?? 0 == choice.value },
@@ -147,21 +157,31 @@ extension View {
     func edged() -> some View { modifier(Edged()) }
 }
 
-/// Lets the Mac's color picker set the background. The dock changes as you pick.
+/// Lets the Mac's color picker set a color. The dock changes as you pick.
 @MainActor
-final class BackgroundPicker: NSObject {
-    static let shared = BackgroundPicker()
-    private var store: DockStore?
+final class CustomColorPicker: NSObject {
+    static let shared = CustomColorPicker()
+    private var onPick: ((DockColor) -> Void)?
 
-    func open(_ store: DockStore) {
-        self.store = store
+    func pickBackground(of store: DockStore) {
+        open(at: store.config.background ?? DockColor.presets[0].color, withOpacity: true) { store.setBackground($0) }
+    }
+
+    func pickColor(of divider: DockItem, in store: DockStore) {
+        open(at: divider.color ?? DockColor.dividerPresets[0].color, withOpacity: false) {
+            store.setColor($0, of: divider)
+        }
+    }
+
+    private func open(at color: DockColor, withOpacity: Bool, onPick: @escaping (DockColor) -> Void) {
         let panel = NSColorPanel.shared
         // Setting the starting color must not count as picking it.
         panel.setTarget(nil)
         panel.setAction(nil)
-        panel.showsAlpha = true
+        self.onPick = onPick
+        panel.showsAlpha = withOpacity
         panel.isContinuous = true
-        panel.color = store.config.background?.nsColor ?? DockColor.presets[0].color.nsColor
+        panel.color = color.nsColor
         panel.setTarget(self)
         panel.setAction(#selector(picked(_:)))
         NSApp.activate(ignoringOtherApps: true)
@@ -169,6 +189,6 @@ final class BackgroundPicker: NSObject {
     }
 
     @objc private func picked(_ panel: NSColorPanel) {
-        if let color = DockColor(panel.color) { store?.setBackground(color) }
+        if let color = DockColor(panel.color) { onPick?(color) }
     }
 }
