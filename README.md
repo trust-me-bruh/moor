@@ -40,6 +40,10 @@ Pictures are taken only while a preview is opening or open, about once a second.
     tccutil reset ScreenCapture io.github.jimmy1977.moor
     tccutil reset Accessibility io.github.jimmy1977.moor
 
+## Support
+
+If you find Moor useful, you can [sponsor its development on GitHub](https://github.com/sponsors/jimmy1977).
+
 ## License
 
 [MIT](LICENSE)
