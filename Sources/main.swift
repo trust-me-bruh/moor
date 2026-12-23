@@ -138,6 +138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add("Restart Moor", #selector(restart), to: menu)
         add("Quit Moor", #selector(quit), to: menu)
         menu.addItem(.separator())
+        add(Sponsor.title, #selector(sponsor), to: menu)
         menu.addItem(NSMenuItem(title: Version.label, action: nil, keyEquivalent: ""))
     }
 
@@ -198,6 +199,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let url = URL(string: text), url.host != nil else { return NSSound.beep() }
         store.add([DockItem(kind: .link, target: url.absoluteString)])
     }
+
+    @objc private func sponsor() { Sponsor.open() }
 
     @objc private func newFolder() { FolderPrompt.create(in: store) }
 
