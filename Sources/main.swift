@@ -105,6 +105,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.tag = size
             item.state = Double(size) == store.config.iconSize ? .on : .off
         }
+        let colors = submenu("Background Color", in: menu)
+        add("See-Through", #selector(setBackground(_:)), to: colors).state =
+            store.config.background == nil ? .on : .off
+        colors.addItem(.separator())
+        for (index, preset) in DockColor.presets.enumerated() {
+            let item = add(preset.name, #selector(setBackground(_:)), to: colors)
+            item.representedObject = index
+            item.image = preset.color.swatch
+            item.state = store.config.background == preset.color ? .on : .off
+        }
+        colors.addItem(.separator())
+        add("Custom…", #selector(pickBackground), to: colors).state = store.hasCustomBackground ? .on : .off
         add("Show Open Apps", #selector(toggleRunningApps), to: menu).state =
             store.config.showRunningApps ? .on : .off
         if PreviewAccess.isSupported {
@@ -203,6 +215,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func setSize(_ sender: NSMenuItem) {
         store.update { $0.iconSize = Double(sender.tag) }
     }
+
+    /// The menu item holds the number of its preset, or nothing for see-through.
+    @objc private func setBackground(_ sender: NSMenuItem) {
+        store.setBackground((sender.representedObject as? Int).map { DockColor.presets[$0].color })
+    }
+
+    @objc private func pickBackground() { BackgroundPicker.shared.open(store) }
 
     @objc private func toggleAutoHide() { store.update { $0.autoHide.toggle() } }
 

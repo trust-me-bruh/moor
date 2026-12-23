@@ -109,6 +109,8 @@ struct DockConfig: Codable, Equatable {
     var showRunningApps = true
     /// Off until chosen, because it needs a permission. Optional so settings from earlier versions still load.
     var windowPreviews: Bool?
+    /// See-through when nil.
+    var background: DockColor?
 
     var showsPreviews: Bool { windowPreviews ?? false }
 
@@ -181,6 +183,13 @@ final class DockStore: ObservableObject {
         guard next != config else { return }
         config = next
         save()
+    }
+
+    func setBackground(_ color: DockColor?) { update { $0.background = color } }
+
+    var hasCustomBackground: Bool {
+        guard let color = config.background else { return false }
+        return !DockColor.presets.contains { $0.color == color }
     }
 
     func activate(_ index: Int) {
