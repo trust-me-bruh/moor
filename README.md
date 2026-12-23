@@ -2,6 +2,14 @@
 
 A small second dock for macOS 13 or later. It sits next to Apple's Dock and needs no special permissions, except for window previews if you turn them on.
 
+You build Moor on your own Mac. First install Apple's free Command Line Tools, unless you already have them or Xcode, and wait for the installer to finish:
+
+    xcode-select --install
+
+Then download, build and open Moor in Terminal:
+
+    git clone https://github.com/trust-me-bruh/moor.git
+    cd moor
     ./build.sh
     open build/Moor.app
 
