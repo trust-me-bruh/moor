@@ -17,6 +17,16 @@ A small second dock for macOS 13 or later. It sits next to Apple's Dock and need
 
 Settings are saved in `~/Library/Application Support/Moor/config.json`.
 
+## Signing
+
+macOS normally treats every new build as a different app, so any permission you gave Moor stops working after a rebuild. To keep them, run this once and then build again:
+
+    ./setup-signing.sh
+
+It makes a certificate in your login keychain, and `build.sh` uses it from then on. If macOS asks whether codesign may use the key, enter your Mac's password and choose Always Allow. The key never leaves your Mac. The first build signed this way needs its permissions once more, and later ones keep them.
+
+Moor builds without this too. To undo it, delete the Moor Signing certificate and its key in Keychain Access.
+
 ## License
 
 [MIT](LICENSE)
