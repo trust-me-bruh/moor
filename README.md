@@ -64,7 +64,7 @@ If permissions are on in System Settings but do not work, macOS is still holding
 
 ## Support
 
-If you find Moor useful, you can [sponsor its development on GitHub](https://github.com/sponsors/trust-me-bruh).
+If you find Moor useful, you can [sponsor its development on GitHub](https://github.com/sponsors/trust-me-bruh), or choose Sponsor Moor from the dots or the menu bar icon.
 
 ## License
 

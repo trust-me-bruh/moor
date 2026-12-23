@@ -202,6 +202,7 @@ struct DockView: View {
         Button("Restart Moor") { AppControl.restart() }
         Button("Quit Moor") { NSApp.terminate(nil) }
         Divider()
+        Button(Sponsor.title) { Sponsor.open() }
         // Not a button, so it shows greyed out.
         Text(Version.label)
     }
