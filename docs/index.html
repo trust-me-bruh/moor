@@ -85,12 +85,9 @@ nav a{text-decoration:none;min-height:44px;display:flex;align-items:center}nav a
 .quad section{padding:clamp(34px,4.6vw,68px) max(5vw,16px);display:flex;flex-direction:column}
 .quad section:nth-child(odd){padding-left:max(5vw,16px,(100vw - 1240px)/2)}
 .quad p{margin-top:14px;max-width:33em}
-.qred{background:var(--red);color:#fff}.qdeep{background:var(--deep);color:#fff}.qsky{background:var(--soft)}
+.qred{background:var(--red);color:#fff}.qdeep{background:var(--deep);color:#fff}
+.quad .wide{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:center}.wide .stage{height:150px;margin:0}
 .stage{position:relative;margin-top:auto;height:300px}
-.keys{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
-.keys button{min-height:44px;border:2px solid var(--line);border-radius:10px;background:none;color:inherit;font:600 16px Overpass,sans-serif;padding:4px 14px 0;cursor:pointer}
-.keys button[aria-pressed=true]{background:var(--ink);color:var(--page);border-color:var(--ink)}
-.keys kbd{font:inherit;opacity:.7;margin-right:6px}
 .wins{display:flex;gap:4px;padding:10px;left:50%;transform:translateX(-50%);top:16px}
 .wins figure{padding:6px;border-radius:9px;font-size:13px;text-align:center}.wins figure:first-child{background:#0a64d833}
 .wins svg{display:block;width:clamp(112px,13vw,164px);height:auto;border-radius:5px;margin-bottom:5px}
@@ -126,7 +123,7 @@ footer{background:var(--deep2);color:#fff;padding-block:34px}
 footer .in{display:flex;flex-wrap:wrap;gap:6px 28px;align-items:center}
 footer b{display:flex;align-items:center;gap:10px;margin-right:auto;font-size:20px}footer img{width:44px}
 footer a{min-height:44px;display:flex;align-items:center}
-@media(max-width:860px){.quad,.paint .in,.perm .in,.ways{grid-template-columns:minmax(0,1fr)}.also dl{grid-template-columns:repeat(2,minmax(0,1fr))}.stage{margin-top:24px;height:270px}#s1{height:316px}.paint .stage{margin-top:0}}
+@media(max-width:860px){.quad .wide{grid-template-columns:minmax(0,1fr)}.quad,.paint .in,.perm .in,.ways{grid-template-columns:minmax(0,1fr)}.also dl{grid-template-columns:repeat(2,minmax(0,1fr))}.stage{margin-top:24px;height:270px}#s1{height:316px}.paint .stage{margin-top:0}}
 @media(max-width:560px){.also dl{grid-template-columns:minmax(0,1fr);gap:22px}#top nav{gap:16px}#top nav .x{display:none}.say p{font-size:17px;margin:12px 0 18px}#top{height:max(100svh,740px);max-height:800px}#scene{top:auto;height:56%}}
 @media(prefers-reduced-motion:reduce){#bob{animation:none}html{scroll-behavior:auto}}
 </style>
@@ -191,8 +188,7 @@ footer a{min-height:44px;display:flex;align-items:center}
 <div class="stage" id="s2"><div class="pop wins" role="img" aria-label="Drawing of two window previews above the dock">
 <figure><svg viewBox="0 0 160 100"><path fill="#fff" d="M0 0h160v100H0z"/><path fill="#d9e2ea" d="M0 0h160v13H0z"/><path fill="#8fd8f2" d="M0 13h160v42H0z"/><path fill="#1c9ccc" d="M0 44q20-8 40 0t40 0 40 0 40 0v18H0z"/><path stroke="#b8c4cf" stroke-width="4" d="M12 74h88M12 85h62"/></svg>Harbor guide</figure>
 <figure><svg viewBox="0 0 160 100"><path fill="#fff" d="M0 0h160v100H0z"/><path fill="#d9e2ea" d="M0 0h160v13H0z"/><path fill="#ffd257" d="M12 24h40v28H12z"/><path fill="#f4492f" d="M60 24h40v28H60z"/><path fill="#2f8f6b" d="M108 24h40v28h-40z"/><path stroke="#b8c4cf" stroke-width="4" d="M12 66h136M12 77h110M12 88h124"/></svg>Paint colors</figure></div></div></section>
-<section class="qsky"><h2>Keep a different dock for each kind of day</h2><p>Save as many setups as you like, and switch between the first nine from the keyboard.</p><div class="keys" id="keys"></div><div class="stage" id="s3" style="height:150px"></div></section>
-<section style="background:var(--page)"><h2>Mark out groups with dividers</h2><p>Drag a divider to move it, and give each one its own color. Apps that are open but not in your dock gather after a line at the end.</p><div class="stage" id="s4" style="height:150px"></div></section>
+<section class="wide"><div><h2>Mark out groups with dividers</h2><p>Drag a divider to move it, and give each one its own color. Apps that are open but not in your dock gather after a line at the end.</p></div><div class="stage" id="s4"></div></section>
 </div>
 
 <section class="paint pad"><div class="in"><div><h2>Paint it, or let the wallpaper through</h2><p>Pick one of ten colors or mix your own. Icons stay solid at every transparency, and the text turns light or dark to stay readable.</p>
@@ -211,7 +207,7 @@ footer a{min-height:44px;display:flex;align-items:center}
 <div><dt>Settings you can read</dt><dd>Everything is saved in one plain JSON file on your Mac.</dd></div>
 </dl></div></section>
 
-<section class="perm pad"><div class="in"><h2>It asks for nothing to get started</h2><div><p>Moor needs no special permissions. Only window previews do, and only if you turn them on: Screen Recording to see the windows, and Accessibility to open the exact one you click.</p><p>Preview pictures are taken only while a preview is on screen. They stay in memory and are never saved or sent anywhere.</p></div></div></section>
+<section class="perm pad"><div class="in"><h2>It asks for nothing to get started</h2><div><p>Moor needs no special permissions. Only window previews do, and only if you turn them on: Screen Recording to see the windows, and Accessibility to open the exact one you click.</p><p>Preview pictures are taken only while a preview is opening or open. They stay in memory and are never saved or sent anywhere.</p></div></div></section>
 
 <section id="install" class="pad"><div class="in"><h2>Install Moor</h2><div class="ways">
 <div><h3>With Homebrew</h3><p>Homebrew downloads Moor and builds it on your Mac.</p><div class="code"><button>Copy</button><pre tabindex="0">brew tap trust-me-bruh/moor https://github.com/trust-me-bruh/moor
@@ -385,10 +381,6 @@ show.innerHTML='<b>Making</b><div>'+['draw','pic','term','calc'].map(n=>`<figure
 s1.el.addEventListener('pointerdown',()=>show.remove());
 new Dock($('s2'),[app('note'),app('mail'),app('web',1),app('chat',1),app('tune')],{at:[.5,.86],color:'#1C1C1E'});
 
-const SETS=[['Work',[app('mail',1),app('cal'),app('chat',1),div(),app('term',1),app('dir')]],['Studio',[app('draw',1),app('pic',1),fold('Reference','book','web','map'),div(),app('tune',1)]],['Travel',[app('map',1),app('cal'),app('link'),div(),app('book'),{k:'bat'}]]];
-const s3=new Dock($('s3'),SETS[0][1],{at:[.5,.55]});
-$('keys').innerHTML=SETS.map(([n],i)=>`<button aria-pressed="${!i}"><kbd>⌃⌥${i+1}</kbd>${n}</button>`).join('');
-[...$('keys').children].forEach((b,i,all)=>b.onclick=()=>{all.forEach(o=>o.setAttribute('aria-pressed',o===b));close();s3.items=SETS[i][1];s3.build()});
 new Dock($('s4'),[app('web',1),app('mail'),div('#FF453A'),app('draw'),app('pic'),div('#0A84FF'),app('tune'),line,late('chat')],{at:[.5,.55]});
 
 const s5=new Dock($('s5'),[app('web',1),app('note'),div(),{k:'clock'},{k:'bat'},div(),app('pic',1),app('tune')],{at:[.5,.62],color:'#2B5C9E',onset:()=>sync()});
