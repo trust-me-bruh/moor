@@ -107,6 +107,10 @@ struct DockConfig: Codable, Equatable {
     var autoHide = false
     var iconSize: Double = 48
     var showRunningApps = true
+    /// Off until chosen, because it needs a permission. Optional so settings from earlier versions still load.
+    var windowPreviews: Bool?
+
+    var showsPreviews: Bool { windowPreviews ?? false }
 
     var isVertical: Bool { vertical ?? edge.isVertical }
 
@@ -336,12 +340,25 @@ final class DockStore: ObservableObject {
     /// A normal quit lets the app ask about unsaved changes. A forced one does not.
     func quit(_ item: DockItem, force: Bool = false) {
         guard canQuit(item) else { return }
-        let path = Self.resolved(item.target ?? "")
-        for app in NSWorkspace.shared.runningApplications
-        where app.activationPolicy == .regular && app.bundleURL.map({ Self.resolved($0.path) }) == path {
+        for app in running(item) {
             let sent = force ? app.forceTerminate() : app.terminate()
             if !sent { NSSound.beep() }
         }
+    }
+
+    func processes(of item: DockItem) -> Set<pid_t> { Set(running(item).map(\.processIdentifier)) }
+
+    private func running(_ item: DockItem) -> [NSRunningApplication] {
+        let path = Self.resolved(item.target ?? "")
+        return NSWorkspace.shared.runningApplications.filter { app in
+            app.activationPolicy == .regular && app.bundleURL.map { Self.resolved($0.path) } == path
+        }
+    }
+
+    /// Turning previews on is also when macOS asks for the permission they need.
+    func togglePreviews() {
+        update { $0.windowPreviews = !$0.showsPreviews }
+        if config.showsPreviews && !PreviewAccess.canSeeWindows { PreviewAccess.requestScreenRecording() }
     }
 
     private static func resolved(_ path: String) -> String {

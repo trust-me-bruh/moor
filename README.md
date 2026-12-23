@@ -1,6 +1,6 @@
 # Moor
 
-A small second dock for macOS 13 or later. It sits next to Apple's Dock and needs no special permissions.
+A small second dock for macOS 13 or later. It sits next to Apple's Dock and needs no special permissions, except for window previews if you turn them on.
 
     ./build.sh
     open build/Moor.app
@@ -10,12 +10,24 @@ A small second dock for macOS 13 or later. It sits next to Apple's Dock and need
 - Separate tiles with dividers: right-click a tile to add one on either side of it, or choose Add Divider from the dots at the end of the dock. Drag a divider to move it, or right-click it to move or remove it.
 - Open apps that are not pinned appear after a divider. Right-click one to keep it in the dock.
 - Right-click an open app to quit it. On macOS 15 or later, hold Option to force quit.
+- See an open app's windows by resting the pointer on its tile, on the dock or in an open folder, and click one to bring it forward. Turn this on with Show Window Previews from the dots or the menu bar icon. See [Window previews](#window-previews).
 - Drag the dock by anything but a divider to put it anywhere, on any display. Position in the menu bar icon puts it back on an edge.
 - Make it vertical or horizontal wherever it sits, from the same Position menu or by clicking the dots at the end of the dock. The dots also restart or quit Moor, and show which version and build is running. Icons shrink if the dock would not fit on the display.
 - Switch setups with Control-Option-1 to 9, or from the menu bar icon.
-- The menu bar icon also has position, icon size, auto-hide, links, dividers, and the clock and battery widgets.
+- The menu bar icon also has position, icon size, auto-hide, window previews, links, dividers, and the clock and battery widgets.
 
 Settings are saved in `~/Library/Application Support/Moor/config.json`.
+
+## Window previews
+
+Previews need macOS 14 or later and are off until you turn them on. They use two permissions, both in System Settings under Privacy & Security:
+
+- **Screen Recording** lets Moor see the pictures and titles of other apps' windows. Without it there are no previews. Restart Moor after allowing it.
+- **Accessibility** lets a click open the exact window you picked, and lets previews include minimized windows. Without it, a click brings the whole app forward.
+
+Pictures are taken only while a preview is opening or open, about once a second. They stay in memory and are never saved or sent anywhere.
+
+macOS forgets these permissions after a rebuild unless you set up [signing](#signing).
 
 ## Signing
 
@@ -26,6 +38,12 @@ macOS normally treats every new build as a different app, so any permission you 
 It makes a certificate in your login keychain, and `build.sh` uses it from then on. If macOS asks whether codesign may use the key, enter your Mac's password and choose Always Allow. The key never leaves your Mac. The first build signed this way needs its permissions once more, and later ones keep them.
 
 Moor builds without this too. To undo it, delete the Moor Signing certificate and its key in Keychain Access.
+||||||| 7906611
+
+If permissions are on in System Settings but do not work, macOS is still holding them for an earlier build. Clear them, then allow Moor again:
+
+    tccutil reset ScreenCapture io.github.jimmy1977.moor
+    tccutil reset Accessibility io.github.jimmy1977.moor
 
 ## License
 

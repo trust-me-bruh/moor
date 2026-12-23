@@ -16,7 +16,7 @@ struct FolderTile: View {
             VStack(spacing: 3) {
                 preview
                     .frame(width: size, height: size)
-                    .background(FolderAnchor(view: anchor))
+                    .background(TileAnchor(view: anchor))
                 Circle()
                     .fill(Color.primary.opacity(store.isRunning(folder) ? 0.7 : 0))
                     .frame(width: 4, height: 4)
@@ -62,8 +62,8 @@ private func rows(of items: [DockItem], columns: Int) -> [[DockItem]] {
     }
 }
 
-/// Puts a plain view behind the tile, so the popover knows where to point.
-private struct FolderAnchor: NSViewRepresentable {
+/// Puts a plain view behind a tile, so a popover knows where to point.
+struct TileAnchor: NSViewRepresentable {
     let view: NSView
     func makeNSView(context: Context) -> NSView { view }
     func updateNSView(_ nsView: NSView, context: Context) {}
@@ -73,6 +73,7 @@ private struct FolderAnchor: NSViewRepresentable {
 struct FolderContents: View {
     @ObservedObject var store: DockStore
     let folderID: UUID
+    let previews: PreviewPopover
     var onOpen: () -> Void = {}
 
     private var folder: DockItem? { store.active.folders.first { $0.id == folderID } }
@@ -113,7 +114,7 @@ struct FolderContents: View {
 
     private func tile(_ item: DockItem) -> some View {
         VStack(spacing: 2) {
-            IconTile(item: item, size: size, isRunning: store.isRunning(item)) {
+            IconTile(item: item, size: size, isRunning: store.isRunning(item), previews: previews) {
                 onOpen()
                 store.open(item)
             }
@@ -126,23 +127,35 @@ struct FolderContents: View {
     }
 }
 
-/// Lets the first click in an open folder count, although Moor is never the active app.
-private final class FolderHostingView: NSHostingView<FolderContents> {
+/// Lets the first click in a popover count, although Moor is never the active app.
+final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+@MainActor
+enum PopoverEdge {
+    /// Toward the middle of the display, so a dock at any edge has room for it.
+    static func awayFromDock(_ window: NSWindow, isVertical: Bool) -> NSRectEdge {
+        let area = window.screen?.visibleFrame ?? .zero
+        if isVertical { return window.frame.midX < area.midX ? .maxX : .minX }
+        return window.frame.midY < area.midY ? .maxY : .minY
+    }
 }
 
 /// Shows one open folder at a time, next to its tile.
 @MainActor
 final class FolderPopover {
     private let store: DockStore
+    private let previews: PreviewPopover
     private let popover = NSPopover()
     private var folderID: UUID?
     private weak var anchor: NSView?
     private var monitors: [Any] = []
     private var subscription: AnyCancellable?
 
-    init(store: DockStore) {
+    init(store: DockStore, previews: PreviewPopover) {
         self.store = store
+        self.previews = previews
         // A transient popover does not notice clicks in other apps while Moor is inactive, so watch for them here.
         popover.behavior = .applicationDefined
         // @Published sends before the value changes, so look on the next pass.
@@ -151,37 +164,41 @@ final class FolderPopover {
 
     var isOpen: Bool { folderID != nil }
 
+    /// The dock's window, while a folder is open.
+    var dockWindow: NSWindow? { anchor?.window }
+
+    /// Whether a view is inside the folder that is open.
+    func holds(_ view: NSView) -> Bool {
+        guard let window = popover.contentViewController?.view.window else { return false }
+        return view.window === window
+    }
+
     func toggle(_ folder: DockItem, from anchor: NSView) {
         let wasOpen = folderID == folder.id
         close()
+        previews.close()
         guard !wasOpen, let window = anchor.window else { return }
 
-        let host = FolderHostingView(rootView: FolderContents(store: store, folderID: folder.id) { [weak self] in
-            self?.close()
-        })
+        let host = FirstClickHostingView(rootView: FolderContents(
+            store: store, folderID: folder.id, previews: previews, onOpen: { [weak self] in self?.close() }))
         let controller = NSViewController()
         controller.view = host
         popover.contentViewController = controller
         popover.contentSize = host.fittingSize
         folderID = folder.id
         self.anchor = anchor
-        popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: edge(for: window))
+        popover.show(relativeTo: anchor.bounds, of: anchor,
+                     preferredEdge: PopoverEdge.awayFromDock(window, isVertical: store.config.isVertical))
         watchClicks()
     }
 
     func close() {
         guard isOpen else { return }
+        if let window = popover.contentViewController?.view.window { previews.close(in: window) }
         folderID = nil
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
         popover.close()
-    }
-
-    /// Opens toward the middle of the display, so a dock at any edge has room for it.
-    private func edge(for window: NSWindow) -> NSRectEdge {
-        let area = window.screen?.visibleFrame ?? .zero
-        if store.config.isVertical { return window.frame.midX < area.midX ? .maxX : .minX }
-        return window.frame.midY < area.midY ? .maxY : .minY
     }
 
     private func refresh() {
