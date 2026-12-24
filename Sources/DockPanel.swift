@@ -3,10 +3,7 @@ import ColorSync
 import Combine
 import SwiftUI
 
-/// Lets a click act on a tile straight away, although the dock never becomes the active window.
-final class DockHostingView: NSHostingView<DockView> {
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-}
+typealias DockHostingView = MenuHostingView<DockView>
 
 /// The floating window that holds the dock, including where it sits and when it hides.
 @MainActor

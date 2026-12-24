@@ -334,7 +334,7 @@ final class PreviewPopover {
             self?.close()
             PreviewAccess.requestAccessibility()
         })
-        let host = FirstClickHostingView(rootView: contents)
+        let host = MenuHostingView(rootView: contents)
         let controller = NSViewController()
         controller.view = host
         popover.contentViewController = controller

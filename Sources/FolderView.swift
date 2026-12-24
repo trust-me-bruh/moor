@@ -125,13 +125,8 @@ struct FolderContents: View {
                 .lineLimit(1)
                 .frame(width: size + 24)
         }
-        .contextMenu { ItemMenu(store: store, item: item) }
+        .nativeMenu { ItemMenu.fill($0, for: item, in: store) }
     }
-}
-
-/// Lets the first click in a popover count, although Moor is never the active app.
-final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 @MainActor
@@ -154,6 +149,7 @@ final class FolderPopover {
     private weak var anchor: NSView?
     private var monitors: [Any] = []
     private var subscription: AnyCancellable?
+    private var closing: AnyCancellable?
 
     init(store: DockStore, previews: PreviewPopover) {
         self.store = store
@@ -162,6 +158,13 @@ final class FolderPopover {
         popover.behavior = .applicationDefined
         // @Published sends before the value changes, so look on the next pass.
         subscription = store.$config.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.refresh() }
+        // Lets go of what the folder showed, but only once it has faded out, and not if another one has opened since.
+        closing = NotificationCenter.default.publisher(for: NSPopover.didCloseNotification, object: popover)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self, !self.isOpen else { return }
+                self.popover.contentViewController = nil
+            }
     }
 
     var isOpen: Bool { folderID != nil }
@@ -181,7 +184,7 @@ final class FolderPopover {
         previews.close()
         guard !wasOpen, let window = anchor.window else { return }
 
-        let host = FirstClickHostingView(rootView: FolderContents(
+        let host = MenuHostingView(rootView: FolderContents(
             store: store, folderID: folder.id, previews: previews, onOpen: { [weak self] in self?.close() }))
         let controller = NSViewController()
         controller.view = host

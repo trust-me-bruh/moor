@@ -1,98 +1,89 @@
 import AppKit
-import SwiftUI
 
-/// The right-click menu for a pinned tile, on the dock or inside a folder.
-struct ItemMenu: View {
-    @ObservedObject var store: DockStore
-    let item: DockItem
+/// The right-click menus for tiles, on the dock or inside a folder.
+@MainActor
+enum ItemMenu {
+    /// For a pinned tile.
+    static func fill(_ menu: NSMenu, for item: DockItem, in store: DockStore) {
+        let isInFolder = store.active.folder(holding: item.id) != nil
+        let movesVertically = store.config.isVertical && !isInFolder
 
-    private var isInFolder: Bool { store.active.folder(holding: item.id) != nil }
-    private var movesVertically: Bool { store.config.isVertical && !isInFolder }
-
-    var body: some View {
         if item.kind == .file, let path = item.target {
-            Button("Show in Finder") {
+            menu.addButton("Show in Finder") {
                 NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
             }
-            Divider()
+            menu.addLine()
         }
         if item.kind == .folder {
-            Button("Rename Folder…") { FolderPrompt.rename(item, in: store) }
-            Button("Ungroup") { store.ungroup(item) }
-            Divider()
+            menu.addButton("Rename Folder…") { FolderPrompt.rename(item, in: store) }
+            menu.addButton("Ungroup") { store.ungroup(item) }
+            menu.addLine()
         }
         if item.canGoInFolder {
-            FolderPicker(store: store, item: item, title: "Move to Folder")
+            addFolders(to: menu, title: "Move to Folder", for: item, in: store)
             if isInFolder {
-                Button("Move Out of Folder") { store.moveOutOfFolder(item) }
+                menu.addButton("Move Out of Folder") { store.moveOutOfFolder(item) }
             }
-            Divider()
+            menu.addLine()
         }
-        Button(movesVertically ? "Move Up" : "Move Left") { store.move(item, by: -1) }
-            .disabled(!store.canMove(item, by: -1))
-        Button(movesVertically ? "Move Down" : "Move Right") { store.move(item, by: 1) }
-            .disabled(!store.canMove(item, by: 1))
-        Divider()
+        menu.addButton(movesVertically ? "Move Up" : "Move Left", isEnabled: store.canMove(item, by: -1)) {
+            store.move(item, by: -1)
+        }
+        menu.addButton(movesVertically ? "Move Down" : "Move Right", isEnabled: store.canMove(item, by: 1)) {
+            store.move(item, by: 1)
+        }
+        menu.addLine()
         if item.kind == .divider {
-            ColorMenu(title: "Divider Color", presets: DockColor.dividerPresets, current: item.color,
-                      pick: { store.setColor($0, of: item) },
-                      pickCustom: { CustomColorPicker.shared.pickColor(of: item, in: store) })
-            Divider()
+            menu.addColors("Divider Color", presets: DockColor.dividerPresets, current: item.color,
+                           pick: { store.setColor($0, of: item) },
+                           pickCustom: { CustomColorPicker.shared.pickColor(of: item, in: store) })
+            menu.addLine()
         }
         if item.kind != .divider && !isInFolder {
-            Button(movesVertically ? "Add Divider Above" : "Add Divider to the Left") {
+            menu.addButton(movesVertically ? "Add Divider Above" : "Add Divider to the Left") {
                 store.addDivider(.before, item)
             }
-            Button(movesVertically ? "Add Divider Below" : "Add Divider to the Right") {
+            menu.addButton(movesVertically ? "Add Divider Below" : "Add Divider to the Right") {
                 store.addDivider(.after, item)
             }
-            Divider()
+            menu.addLine()
         }
         if item.kind == .folder {
-            Button("Remove from Dock") { FolderPrompt.remove(item, from: store) }
+            menu.addButton("Remove from Dock") { FolderPrompt.remove(item, from: store) }
         } else {
-            Button(item.kind == .divider ? "Remove Divider" : "Remove from Dock") { store.remove(item) }
+            menu.addButton(item.kind == .divider ? "Remove Divider" : "Remove from Dock") { store.remove(item) }
         }
-        QuitButtons(store: store, item: item)
+        addQuit(to: menu, for: item, in: store)
     }
-}
 
-/// Lists the folders an item can go in, with a new one at the end.
-struct FolderPicker: View {
-    @ObservedObject var store: DockStore
-    let item: DockItem
-    let title: String
+    /// For an open app that is not pinned.
+    static func fill(_ menu: NSMenu, forOpenApp item: DockItem, in store: DockStore) {
+        menu.addButton("Keep in Dock") { store.add([item]) }
+        addFolders(to: menu, title: "Keep in Folder", for: item, in: store)
+        addQuit(to: menu, for: item, in: store)
+    }
 
-    var body: some View {
+    /// Lists the folders an item can go in, with a new one at the end.
+    private static func addFolders(to menu: NSMenu, title: String, for item: DockItem, in store: DockStore) {
         let current = store.active.folder(holding: item.id)?.id
         let others = store.active.folders.filter { $0.id != current }
-        Menu(title) {
-            ForEach(others) { folder in
-                Button(folder.name) { store.put([item], in: folder) }
+        menu.addSubmenu(title) { menu in
+            for folder in others {
+                menu.addButton(folder.name) { store.put([item], in: folder) }
             }
-            if !others.isEmpty { Divider() }
-            Button("New Folder…") { FolderPrompt.create(in: store, holding: item) }
+            if !others.isEmpty { menu.addLine() }
+            menu.addButton("New Folder…") { FolderPrompt.create(in: store, holding: item) }
         }
     }
-}
 
-/// Holding Option turns Quit into Force Quit, as in Apple's Dock. SwiftUI can do that from macOS 15.
-struct QuitButtons: View {
-    @ObservedObject var store: DockStore
-    let item: DockItem
-
-    var body: some View {
-        if store.canQuit(item) {
-            Divider()
-            if #available(macOS 15, *) {
-                Button("Quit") { store.quit(item) }
-                    .modifierKeyAlternate(.option) {
-                        Button("Force Quit") { store.quit(item, force: true) }
-                    }
-            } else {
-                Button("Quit") { store.quit(item) }
-            }
-        }
+    /// Holding Option turns Quit into Force Quit, as in Apple's Dock.
+    private static func addQuit(to menu: NSMenu, for item: DockItem, in store: DockStore) {
+        guard store.canQuit(item) else { return }
+        menu.addLine()
+        menu.addButton("Quit") { store.quit(item) }
+        let force = menu.addButton("Force Quit") { store.quit(item, force: true) }
+        force.isAlternate = true
+        force.keyEquivalentModifierMask = .option
     }
 }
 
