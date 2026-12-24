@@ -1,21 +1,17 @@
 import AppKit
-import SwiftUI
 
-/// Switches between setups and changes them, in the dock's own menu. The menu bar icon has the same choices.
-struct SetupMenu: View {
-    @ObservedObject var store: DockStore
-
-    var body: some View {
-        Menu("Setups") {
-            ForEach(Array(store.config.setups.enumerated()), id: \.element.id) { index, setup in
-                Toggle(setup.name, isOn: Binding(get: { index == store.config.activeIndex },
-                                                 set: { _ in store.activate(index) }))
+extension NSMenu {
+    /// Switches between setups and changes them, in the dock's own menu. The menu bar icon has the same choices.
+    @MainActor func addSetups(of store: DockStore) {
+        addSubmenu("Setups") { menu in
+            for (index, setup) in store.config.setups.enumerated() {
+                menu.addButton(setup.name, isOn: index == store.config.activeIndex) { store.activate(index) }
             }
-            Divider()
-            Button("New Setup…") { SetupPrompt.create(in: store) }
-            Button("Rename “\(store.active.name)”…") { SetupPrompt.rename(in: store) }
+            menu.addLine()
+            menu.addButton("New Setup…") { SetupPrompt.create(in: store) }
+            menu.addButton("Rename “\(store.active.name)”…") { SetupPrompt.rename(in: store) }
             if store.config.setups.count > 1 {
-                Button("Delete “\(store.active.name)”…") { SetupPrompt.delete(from: store) }
+                menu.addButton("Delete “\(store.active.name)”…") { SetupPrompt.delete(from: store) }
             }
         }
     }

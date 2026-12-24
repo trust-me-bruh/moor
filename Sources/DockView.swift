@@ -126,7 +126,7 @@ struct DockView: View {
                     .background(GeometryReader { area in
                         Color.clear.preference(key: TileFrames.self, value: [item.id: area.frame(in: .named("dock"))])
                     })
-                    .contextMenu { ItemMenu(store: store, item: item) }
+                    .nativeMenu { ItemMenu.fill($0, for: item, in: store) }
             }
             if !store.unpinnedApps.isEmpty {
                 room(for: .openAppsLine, openAppsLine)
@@ -134,11 +134,7 @@ struct DockView: View {
                     let item = DockItem(kind: .file, target: path)
                     room(for: .app(path), IconTile(item: item, size: size(of: .app(path)), isRunning: true,
                                                 previews: previews, popsOnHover: !store.config.magnifies) { store.open(item) })
-                        .contextMenu {
-                            Button("Keep in Dock") { store.add([item]) }
-                            FolderPicker(store: store, item: item, title: "Keep in Folder")
-                            QuitButtons(store: store, item: item)
-                        }
+                        .nativeMenu { ItemMenu.fill($0, forOpenApp: item, in: store) }
                 }
             }
             room(for: .menuButton, dockMenuButton)
@@ -171,7 +167,7 @@ struct DockView: View {
         .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .global)
             .onChanged { onDrag($0.startLocation) }
             .onEnded { _ in onDragEnd() })
-        .contextMenu { dockMenu }
+        .nativeMenu { fillDockMenu($0) }
         .onContinuousHover { if case .active = $0 { onPointer() } }
         .fixedSize()
         .padding(isVertical ? .top : .leading, shape?.offset ?? 0)
@@ -181,7 +177,7 @@ struct DockView: View {
 
     /// A spot at the end of the dock that opens the dock's own menu when clicked.
     private var dockMenuButton: some View {
-        Menu { dockMenu } label: {
+        MenuButton { fillDockMenu($0) } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.secondary)
@@ -190,36 +186,31 @@ struct DockView: View {
                 .frame(width: isVertical ? size : Self.menuButtonLength, height: isVertical ? Self.menuButtonLength : size)
                 .contentShape(Rectangle())
         }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
         .help("Dock options")
         .accessibilityLabel("Dock options")
     }
 
-    @ViewBuilder
-    private var dockMenu: some View {
-        SetupMenu(store: store)
-        Divider()
-        Button(isVertical ? "Make Horizontal" : "Make Vertical") {
+    private func fillDockMenu(_ menu: NSMenu) {
+        menu.addSetups(of: store)
+        menu.addLine()
+        menu.addButton(isVertical ? "Make Horizontal" : "Make Vertical") {
             store.update { $0.vertical = !$0.isVertical }
         }
-        Button("New Folder…") { FolderPrompt.create(in: store) }
-        Button("Add Divider") { store.add([DockItem(kind: .divider)]) }
-        Toggle("Magnify Icons", isOn: Binding(get: { store.config.magnifies },
-                                              set: { isOn in store.update { $0.magnification = isOn } }))
-        LookMenus(store: store)
-        if PreviewAccess.isSupported {
-            Toggle("Show Window Previews", isOn: Binding(get: { store.config.showsPreviews },
-                                                         set: { _ in store.togglePreviews() }))
+        menu.addButton("New Folder…") { FolderPrompt.create(in: store) }
+        menu.addButton("Add Divider") { store.add([DockItem(kind: .divider)]) }
+        menu.addButton("Magnify Icons", isOn: store.config.magnifies) {
+            store.update { $0.magnification = !$0.magnifies }
         }
-        Divider()
-        Button("Restart Moor") { AppControl.restart() }
-        Button("Quit Moor") { NSApp.terminate(nil) }
-        Divider()
-        Button(Sponsor.title) { Sponsor.open() }
-        // Not a button, so it shows greyed out.
-        Text(Version.label)
+        menu.addLooks(of: store)
+        if PreviewAccess.isSupported {
+            menu.addButton("Show Window Previews", isOn: store.config.showsPreviews) { store.togglePreviews() }
+        }
+        menu.addLine()
+        menu.addButton("Restart Moor") { AppControl.restart() }
+        menu.addButton("Quit Moor") { NSApp.terminate(nil) }
+        menu.addLine()
+        menu.addButton(Sponsor.title) { Sponsor.open() }
+        menu.addNote(Version.label)
     }
 
     /// Always there and thinner than the user's own dividers, which can be moved past anything but this.
