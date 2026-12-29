@@ -518,7 +518,7 @@ enum WindowRaiser {
         return sameTitle.count == 1 ? sameTitle[0] : nil
     }
 
-    private static func value(_ name: String, of element: AXUIElement) -> CFTypeRef? {
+    static func value(_ name: String, of element: AXUIElement) -> CFTypeRef? {
         var result: CFTypeRef?
         return AXUIElementCopyAttributeValue(element, name as CFString, &result) == .success ? result : nil
     }
