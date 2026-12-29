@@ -47,10 +47,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let store = DockStore()
     private var dock: DockPanelController?
     private var hotKeys: HotKeys?
+    private var badges: BadgeWatcher?
     private var statusItem: NSStatusItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         dock = DockPanelController(store: store)
+        badges = BadgeWatcher(store: store)
         hotKeys = HotKeys { [store] index in store.activate(index) }
 
         let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -137,6 +139,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         add("Show Open Apps", #selector(toggleRunningApps), to: menu).state =
             store.config.showRunningApps ? .on : .off
+        add("Show Notification Counts", #selector(toggleBadges), to: menu).state =
+            store.config.showsBadges ? .on : .off
         if PreviewAccess.isSupported {
             add("Show Window Previews", #selector(togglePreviews), to: menu).state =
                 store.config.showsPreviews ? .on : .off
@@ -242,6 +246,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func pickBackground() { CustomColorPicker.shared.pickBackground(of: store) }
 
     @objc private func toggleAutoHide() { store.update { $0.autoHide.toggle() } }
+
+    @objc private func toggleBadges() { store.toggleBadges() }
 
     @objc private func togglePreviews() { store.togglePreviews() }
 
