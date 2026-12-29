@@ -39,6 +39,13 @@ import Testing
         #expect(names(AppCommand.profiles(in: menu)) == ["Home", "Work"])
     }
 
+    @Test func ticksTheProfileInUse() {
+        let menu = NSMenu {
+            ItemMenu.add([AppCommand(title: "Home", isOn: true), AppCommand(title: "Work")], to: $0) { _ in }
+        }
+        #expect(menu.items.filter { $0.state == .on }.map(\.title) == ["Home"])
+    }
+
     @Test func pickingACommandPassesItOn() throws {
         _ = NSApplication.shared
         var picked: [String] = []

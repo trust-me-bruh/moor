@@ -36,12 +36,12 @@ struct AppCommand {
 
 /// Reads the menu bar of an open app and picks from it. Needs Accessibility.
 enum AppMenuBar {
-    static func commands(of process: pid_t) -> (new: [AppCommand], profiles: [AppCommand]) {
+    static func commands(of process: pid_t, within limit: TimeInterval = 0.5) -> (new: [AppCommand], profiles: [AppCommand]) {
         guard AXIsProcessTrusted() else { return ([], []) }
         let app = AXUIElementCreateApplication(process)
         // The right-click menu waits for this, so a busy app gets little time and may be left out.
         AXUIElementSetMessagingTimeout(app, 0.25)
-        let deadline = Date(timeIntervalSinceNow: 0.5)
+        let deadline = Date(timeIntervalSinceNow: limit)
         guard let bar = WindowRaiser.value(kAXMenuBarAttribute, of: app),
               CFGetTypeID(bar) == AXUIElementGetTypeID() else { return ([], []) }
         // The Apple menu and the app's own menu come first, then File.
