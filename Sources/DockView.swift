@@ -133,6 +133,7 @@ struct DockView: View {
                 ForEach(store.unpinnedApps, id: \.self) { path in
                     let item = DockItem(kind: .file, target: path)
                     room(for: .app(path), IconTile(item: item, size: size(of: .app(path)), isRunning: true,
+                                                badge: store.badge(of: item),
                                                 previews: previews, popsOnHover: !store.config.magnifies) { store.open(item) })
                         .contextMenu {
                             Button("Keep in Dock") { store.add([item]) }
@@ -208,6 +209,8 @@ struct DockView: View {
         Button("Add Divider") { store.add([DockItem(kind: .divider)]) }
         Toggle("Magnify Icons", isOn: Binding(get: { store.config.magnifies },
                                               set: { isOn in store.update { $0.magnification = isOn } }))
+        Toggle("Show Notification Counts", isOn: Binding(get: { store.config.showsBadges },
+                                                         set: { _ in store.toggleBadges() }))
         LookMenus(store: store)
         if PreviewAccess.isSupported {
             Toggle("Show Window Previews", isOn: Binding(get: { store.config.showsPreviews },
@@ -352,8 +355,8 @@ struct DockView: View {
         let shownSize = size(of: .item(item.id))
         switch item.kind {
         case .file, .link:
-            IconTile(item: item, size: shownSize, isRunning: store.isRunning(item), previews: previews,
-                     popsOnHover: !store.config.magnifies) {
+            IconTile(item: item, size: shownSize, isRunning: store.isRunning(item), badge: store.badge(of: item),
+                     previews: previews, popsOnHover: !store.config.magnifies) {
                 guard takesClicks else { return }
                 if let onOpen { onOpen(item) } else { store.open(item) }
             }
@@ -453,6 +456,7 @@ struct IconTile: View {
     let item: DockItem
     let size: CGFloat
     let isRunning: Bool
+    let badge: String?
     let previews: PreviewPopover
     /// Off where the dock magnifies its icons.
     var popsOnHover = true
@@ -465,6 +469,7 @@ struct IconTile: View {
             VStack(spacing: Self.dotGap) {
                 ItemIcon(item: item, size: size)
                     .frame(width: size, height: size)
+                    .badge(badge, size: size)
                     .scaleEffect(isHovering && popsOnHover ? 1.12 : 1)
                     .animation(.spring(response: 0.25, dampingFraction: 0.7), value: isHovering)
                     .background(TileAnchor(view: anchor))
@@ -482,6 +487,7 @@ struct IconTile: View {
         }
         .help(item.name)
         .accessibilityLabel(item.name)
+        .accessibilityValue(badge ?? "")
     }
 }
 

@@ -17,6 +17,7 @@ struct FolderTile: View {
             VStack(spacing: IconTile.dotGap) {
                 preview
                     .frame(width: size, height: size)
+                    .badge(store.badge(of: folder), size: size)
                     .background(TileAnchor(view: anchor))
                 Circle()
                     .fill(Color.primary.opacity(store.isRunning(folder) ? 0.7 : 0))
@@ -32,6 +33,7 @@ struct FolderTile: View {
         } isTargeted: { isDropTarget = $0 }
         .help(folder.name)
         .accessibilityLabel("\(folder.name), folder")
+        .accessibilityValue(store.badge(of: folder) ?? "")
     }
 
     private var preview: some View {
@@ -116,7 +118,8 @@ struct FolderContents: View {
 
     private func tile(_ item: DockItem) -> some View {
         VStack(spacing: 2) {
-            IconTile(item: item, size: size, isRunning: store.isRunning(item), previews: previews) {
+            IconTile(item: item, size: size, isRunning: store.isRunning(item), badge: store.badge(of: item),
+                     previews: previews) {
                 onOpen()
                 store.open(item)
             }
