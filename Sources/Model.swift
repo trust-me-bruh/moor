@@ -112,6 +112,8 @@ struct DockConfig: Codable, Equatable {
     /// Off until chosen, because it needs a permission. Optional so settings from earlier versions still load.
     var windowPreviews: Bool?
     /// On unless turned off.
+    var badges: Bool?
+    /// On unless turned off.
     var magnification: Bool?
     /// Frosted when nil.
     var background: DockColor?
@@ -126,6 +128,7 @@ struct DockConfig: Codable, Equatable {
 
     var magnifies: Bool { magnification ?? true }
     var showsPreviews: Bool { windowPreviews ?? false }
+    var showsBadges: Bool { badges ?? true }
 
     var isVertical: Bool { vertical ?? edge.isVertical }
 
@@ -152,6 +155,8 @@ final class DockStore: ObservableObject {
     @Published private(set) var config: DockConfig
     /// Paths of the open apps that have a Dock icon, in launch order.
     @Published private(set) var runningApps: [String] = []
+    /// What open apps show on their icons, such as an unread count, by path.
+    @Published private(set) var badges: [String: String] = [:]
 
     private let fileURL: URL
     private var observers: [NSObjectProtocol] = []
@@ -337,6 +342,36 @@ final class DockStore: ObservableObject {
     func isRunning(_ item: DockItem) -> Bool {
         if item.kind == .folder { return (item.items ?? []).contains(where: isRunning) }
         return item.isApp && runningApps.contains(Self.resolved(item.target ?? ""))
+    }
+
+    /// A folder shows the counts of its apps together.
+    func badge(of item: DockItem) -> String? {
+        guard config.showsBadges else { return nil }
+        if item.kind == .folder {
+            // An app can be in a folder twice, but its count is still the same one.
+            let paths = Set((item.items ?? []).filter(\.isApp).map { Self.resolved($0.target ?? "") })
+            return Badge.combined(paths.sorted().compactMap { badges[$0] })
+        }
+        return item.isApp ? badges[Self.resolved(item.target ?? "")] : nil
+    }
+
+    func refreshBadges(reading read: (pid_t) -> String? = BadgeReader.label) {
+        var found: [String: String] = [:]
+        if config.showsBadges {
+            for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular {
+                guard let url = app.bundleURL, let label = read(app.processIdentifier) else { continue }
+                found[Self.resolved(url.path)] = label
+            }
+        }
+        // Publishing draws the dock again, so only do it for a change.
+        if found != badges { badges = found }
+    }
+
+    func setBadges(_ badges: [String: String]) { self.badges = badges }
+
+    func toggleBadges() {
+        update { $0.badges = !$0.showsBadges }
+        refreshBadges()
     }
 
     /// Open apps that the active setup does not already hold.
