@@ -28,9 +28,12 @@ cat > "$HOME/Library/Application Support/Moor/config.json" <<'J'
 {"id":"33333333-3333-3333-3333-333333333333","kind":"file","target":"/Applications/Spotify.app"}]}]}
 J
 sudo xattr -dr com.apple.quarantine /Applications/Spotify.app; echo "$SECONDS open"; t 20 open -a Music; t 20 open /Applications/Spotify.app; sleep 6; echo "$SECONDS opened"
-for i in 1 2 3; do music "add POSIX file \"/tmp/song$i.m4a\""; done
-music "play (first track of library playlist 1 whose name is \"Harbor Lights\")"; sleep 1
-music "get {player state, name of current track}"
+t 10 osascript -e 'tell application "Music" to activate'
+shot start
+for i in 1 2 3; do t 20 osascript -e "set f to (POSIX file \"/tmp/song$i.m4a\") as alias" -e 'tell application "Music" to add f'; done
+sleep 2; music "get name of every track of playlist \"Library\""; music "get name of every playlist"
+t 20 osascript -e 'tell application "Music" to play playlist "Library"' || t 20 open -a Music /tmp/song1.m4a
+sleep 2; music "get {player state, name of current track, artist of current track}"
 echo "--- probe"; t 20 /tmp/probe
 echo "$SECONDS moor"; t 20 open build/Moor.app; sleep 4; /tmp/mouse list
 read x y w h l < <(/tmp/mouse list | tail -1)
@@ -44,4 +47,8 @@ nx=$(echo "$px+$pw-26-${INSET:-0}"|bc); cy=$(echo "$py+36"|bc)
 /tmp/mouse click $nx $cy; sleep 1.5; echo "after next:"; music "get {player state, name of current track}"; shot next
 /tmp/mouse click $(echo "$nx-30"|bc) $cy; sleep 1.5; echo "after pause:"; music "get {player state, name of current track}"; shot paused
 /tmp/mouse move $sx $my; sleep 2.5; echo "--- spotify"; /tmp/mouse list; shot spotify
+echo "--- system question"; sudo sqlite3 "$db" "delete from access where client='io.github.jimmy1977.moor'"; sudo killall tccd; sleep 1
+/tmp/mouse move 400 200; sleep 1; /tmp/mouse move $mx $my; sleep 2.5; /tmp/mouse list
+read px py pw ph pl < <(/tmp/mouse list | sort -k4 -n | tail -1)
+/tmp/mouse click $(echo "$px+46"|bc) $(echo "$py+63"|bc); sleep 3; shot question
 exit 0

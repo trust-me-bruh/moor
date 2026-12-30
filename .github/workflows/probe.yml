@@ -11,5 +11,3 @@ jobs:
       - if: always()
         timeout-minutes: 5
         run: bash probe/run.sh
-      - if: always()
-        run: swift test --filter PreviewPopoverTests

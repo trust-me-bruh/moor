@@ -93,7 +93,7 @@ final class FakePlayer {
     init(_ reading: PlayerReading) { self.reading = reading }
 
     var connection: PlayerConnection {
-        PlayerConnection(read: { await self.answer() }, send: { await self.take($0) }, cover: { _ in await self.picture() })
+        PlayerConnection(read: { self.answer() }, send: { self.take($0) }, cover: { _ in self.picture() })
     }
 
     private func answer() -> PlayerReading { reading }

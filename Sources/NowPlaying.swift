@@ -191,7 +191,7 @@ struct PlayerConnection {
     @MainActor
     static func live(_ player: MusicPlayer, process: pid_t) -> PlayerConnection {
         PlayerConnection(read: {
-            let heard = await MusicAnnouncements.shared.song
+            let heard = MusicAnnouncements.shared.song
             return await inBackground { PlayerEvents.read(player, heard: heard, get: PlayerEvents.get(from: process)) }
         }, send: { command in
             let event = PlayerEvents.event(for: command, in: player)
