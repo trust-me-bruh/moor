@@ -121,6 +121,7 @@ nav a{text-decoration:none;min-height:44px;display:flex;align-items:center}nav a
 .get{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:24px 48px;margin-top:30px}
 .get .btn{min-height:60px;padding-inline:30px;font-size:20px}.get p{margin-top:12px}
 .get ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 32px;margin:0;padding:0;list-style:none}.get li{border-top:3px solid #fff;padding-top:12px}.get li b{display:block;font-size:19px}
+.upd{margin-top:40px;max-width:44em}.upd h3{font-size:24px}.upd p{margin-top:6px}
 .or{margin-top:52px;font-size:24px}
 .ways{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:36px 48px;margin-top:20px}
 .ways>div{display:flex;flex-direction:column}
@@ -234,7 +235,8 @@ open "$(brew --prefix moor)/Moor.app"</pre></div></div>
 cd moor
 ./build.sh
 open build/Moor.app</pre></div></div></div>
-<p class="req">If you don’t have the Command Line Tools yet, run <code>xcode-select --install</code> first.</p></div></section>
+<p class="req">If you don’t have the Command Line Tools yet, run <code>xcode-select --install</code> first.</p>
+<div class="upd"><h3>Later, update from the dock</h3><p>Choose Update Moor from the three dots. It downloads the new version, checks that it is signed by the same developer, and restarts Moor. Your docks and settings stay. If you used Homebrew, it shows the command to run instead.</p></div></div></section>
 </main>
 <footer class="pad"><div class="in"><b><img src="icon.svg" alt=""><span>Moor</span></b><a href="https://github.com/trust-me-bruh/moor">GitHub</a><a href="https://github.com/sponsors/trust-me-bruh">Sponsor Moor</a><a href="https://github.com/trust-me-bruh/moor/blob/develop/LICENSE">MIT license</a></div></footer>
 
@@ -381,7 +383,7 @@ class Dock{
     add('Add Divider',()=>{const i=this.items.findIndex(o=>o.auto);this.items.splice(i<0?this.items.length:i,0,{k:'div'});close();this.build()});
     add('Magnify Icons',set({mag:!this.mag},''),{tick:this.mag});
     more('Dock Size','size',SIZES,'size');more('Background Color','color',COLORS,'color',1);more('Transparency','clear',CLEAR,'clear');
-    if(this.main){hr();add('Restart Moor',()=>{close();start()});add('Quit Moor',()=>{close();this.off=1;this.draw();$('again').hidden=false})}
+    if(this.main){hr();add('Update Moor…',()=>{close();start()});add('Restart Moor',()=>{close();start()});add('Quit Moor',()=>{close();this.off=1;this.draw();$('again').hidden=false})}
     hr();add('Sponsor Moor…',null,{href:'https://github.com/sponsors/trust-me-bruh'});
     openPop(d,this,el);
   }
