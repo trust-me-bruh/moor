@@ -7,4 +7,15 @@ options=()
 # Swift finds its testing plugin in Xcode, but not always in the Command Line Tools.
 plugin="$(xcode-select -p)/usr/lib/swift/host/plugins/testing"
 if [ -d "$plugin" ]; then options=(-Xswiftc -plugin-path -Xswiftc "$plugin"); fi
-swift test ${options[@]+"${options[@]}"} "$@"
+log="$(mktemp)"
+trap 'rm -f "$log"' EXIT
+run() {
+    swift test ${options[@]+"${options[@]}"} "$@" 2>&1 | tee "$log"
+    # A test that ends the process early does so without an error, so look for the line that a full run ends with.
+    if ! grep -q "Test run with" "$log"; then
+        echo "The tests stopped before the end." >&2
+        exit 1
+    fi
+}
+run --skip MenuClickTests "$@"
+if [ -n "${GITHUB_ACTIONS-}" ]; then run --filter MenuClickTests; fi

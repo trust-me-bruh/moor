@@ -62,13 +62,15 @@ private func titles(_ menu: NSMenu) -> String {
     }
 }
 
-/// The first menu that opened.
+/// The menu that a click opened, and how many did.
 private final class Opened: @unchecked Sendable {
     var titles = ""
+    var count = 0
     weak var menu: NSMenu?
 }
 
 /// Opens menus on the real dock with real clicks, so these run on GitHub only.
+/// They start the app itself, which upsets the other clicking tests, so test.sh runs them in a process of their own.
 @MainActor @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] != nil,
                                         "Shows a dock on the screen, so it only runs on GitHub"))
 final class MenuClickTests {
@@ -77,6 +79,7 @@ final class MenuClickTests {
     private var window: NSWindow?
     private var folders: FolderPopover?
     private var store: DockStore?
+    private var launched = 0
 
     init() throws { settings = try SettingsFolder() }
 
@@ -85,13 +88,15 @@ final class MenuClickTests {
     /// Two icons, a folder and the menu button.
     private func open() async throws -> NSWindow {
         _ = NSApplication.shared
+        _ = Self.startApp
         let store = settings.store([app("A"), app("B"), folder("F", [app("X")])])
         self.store = store
         let previews = PreviewPopover(store: store)
         let folders = FolderPopover(store: store, previews: previews)
         self.folders = folders
-        let host = DockHostingView(rootView: DockView(store: store, folders: folders, previews: previews,
-                                                      magnifier: Magnifier()))
+        var view = DockView(store: store, folders: folders, previews: previews, magnifier: Magnifier())
+        view.onOpen = { [weak self] _ in self?.launched += 1 }
+        let host = DockHostingView(rootView: view)
         let window = NSPanel(contentRect: NSRect(origin: NSPoint(x: 200, y: 200), size: host.fittingSize),
                              styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -108,7 +113,8 @@ final class MenuClickTests {
         let opened = Opened()
         let observer = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil,
                                                               queue: nil) { note in
-            guard let menu = note.object as? NSMenu, opened.titles.isEmpty else { return }
+            guard let menu = note.object as? NSMenu else { return }
+            opened.count += 1
             opened.titles = titles(menu)
             opened.menu = menu
             let timer = Timer(timeInterval: 0.2, repeats: false) { _ in opened.menu?.cancelTracking() }
@@ -116,15 +122,28 @@ final class MenuClickTests {
         }
         defer { NotificationCenter.default.removeObserver(observer) }
         let up: NSEvent.EventType = type == .rightMouseDown ? .rightMouseUp : .leftMouseUp
-        for type in [type, up] {
-            window.sendEvent(try #require(NSEvent.mouseEvent(
+        let events = try [type, up].map { type in
+            try #require(NSEvent.mouseEvent(
                 with: type, location: NSPoint(x: x, y: window.frame.height / 2), modifierFlags: flags,
                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
-                eventNumber: 0, clickCount: 1, pressure: 1)))
+                eventNumber: 0, clickCount: 1, pressure: 1))
         }
-        try await Task.sleep(for: .seconds(0.5))
+        // Not straight from the test, because nothing else on the main actor could run while the menu is open.
+        Self.fromRunLoop { events.forEach(window.sendEvent) }
+        try await Task.sleep(for: .seconds(0.8))
+        #expect(opened.count == 1)
+        #expect(launched == 0)
         return opened
     }
+
+    private static func fromRunLoop(_ body: @escaping @MainActor () -> Void) {
+        let timer = Timer(timeInterval: 0, repeats: false) { _ in MainActor.assumeIsolated { body() } }
+        RunLoop.main.add(timer, forMode: .default)
+    }
+
+    /// Runs the app as Moor does. Without that, closing a menu ends the test process's main loop and the process quits,
+    /// with no error and the other tests not run. It keeps running for the rest of this suite.
+    private static let startApp: Void = fromRunLoop { NSApp.run() }
 
     private func icon(_ index: Int) -> CGFloat { DockView.padding + 24 + CGFloat(index) * 56 }
 
@@ -166,7 +185,8 @@ final class MenuClickTests {
         let folders = try #require(folders)
         folders.toggle(try #require(store?.active.folders.first), from: try #require(window.contentView))
         try await Task.sleep(for: .seconds(0.6))
-        weak var shown = NSApp.windows.lazy.compactMap { $0.contentView.flatMap(self.folderContents) }.first
+        weak var shown: NSView?
+        shown = NSApp.windows.lazy.compactMap { $0.contentView.flatMap(self.folderContents) }.first
         #expect(shown != nil)
         folders.close()
         try await Task.sleep(for: .seconds(1.5))
