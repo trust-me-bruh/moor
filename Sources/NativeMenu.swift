@@ -145,9 +145,11 @@ struct MenuButton<Label: View>: View {
     @ViewState private var spot = MenuSpot()
 
     var body: some View {
-        // Clicks are handled by the hosting view, which opens the menu while the button is still down.
-        Button { spot.open() } label: { label }
-            .buttonStyle(.plain)
+        // The hosting view opens the menu when the mouse goes down. A SwiftUI button would open it again on the way up.
+        label
             .background(MenuAreaView(spot: spot, opensOnClick: true) { NSMenu(fill) }.allowsHitTesting(false))
+            .accessibilityElement()
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { spot.open() }
     }
 }

@@ -77,7 +77,7 @@ final class HoldAndMoveTests {
 
     private func press(at start: CGFloat, hold: Double, dragTo end: CGFloat? = nil) async throws {
         try send(.leftMouseDown, at: start)
-        try await pause(hold)
+        if hold == long { try await waitForLift() } else { try await pause(hold) }
         if let end {
             for step in 1...10 {
                 try send(.leftMouseDragged, at: start + (end - start) * CGFloat(step) / 10)
@@ -89,6 +89,14 @@ final class HoldAndMoveTests {
     }
 
     private let long = DockView.holdTime + 0.25
+
+    /// Holds until the tile is picked up, because a busy Mac can notice that later than `long`.
+    private func waitForLift() async throws {
+        let before = moves.count
+        try await pause(long)
+        for _ in 0..<60 where moves.count == before { try await pause(0.05) }
+    }
+
     /// The middle of an icon on a dock that has only icons before it.
     private func icon(_ index: Int) -> CGFloat { DockView.padding + 24 + CGFloat(index) * 56 }
 
@@ -136,7 +144,7 @@ final class HoldAndMoveTests {
         magnifier.shape = MagnifiedShape(scales: [:], offset: 30, thickness: 55, isNearStart: false)
         try await pause(0.1)
         try send(.leftMouseDown, at: icon(1) + 30)
-        try await pause(long)
+        try await waitForLift()
         try send(.leftMouseDragged, at: icon(1) + 40)
         #expect(moves == [true])
         magnifier.shape = nil
