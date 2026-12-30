@@ -1,36 +1,25 @@
 # Moor
 
-A small second dock for your Mac. It sits next to Apple's Dock and works on macOS 13 or later, on Apple silicon and Intel Macs.
+Moor is a small second dock for macOS, written in Swift. To just use it, see the [web page](https://trust-me-bruh.github.io/moor/) or [Using Moor](GUIDE.md).
 
-## Install
+## Get started
 
-1. [Download Moor](https://github.com/trust-me-bruh/moor/releases/latest/download/Moor.dmg), open it and double-click Moor. macOS says it could not verify Moor, because Moor is not registered with Apple. Click Done.
-2. In System Settings, open Privacy & Security, scroll down to Security and click Open Anyway next to the message about Moor.
-3. Click Install.
+You need macOS 13 or later and Apple's Command Line Tools (`xcode-select --install`) or Xcode.
 
-To update later, click the dots at the end of the dock and choose Update Moor.
+    git clone https://github.com/trust-me-bruh/moor.git
+    cd moor
+    ./build.sh
+    open build/Moor.app
 
-Or use [Homebrew](https://brew.sh), which builds it on your Mac:
+Run the tests with `./test.sh`. The code is in `Sources` and the tests are in `Tests`.
 
-    brew tap trust-me-bruh/moor https://github.com/trust-me-bruh/moor
-    brew install trust-me-bruh/moor/moor
-    open "$(brew --prefix moor)/Moor.app"
+## Make a change
 
-## What it does
+1. Start a branch from `develop`.
+2. Add tests for any new feature.
+3. Raise the version in `Info.plist`: 0.7.0 to 0.8.0 for a feature, or to 0.7.1 for a fix.
+4. Open a pull request into `develop`. It can be merged once its checks pass.
 
-- Holds apps, files, folders and links. Drag them onto the dock to add them.
-- Groups apps in folders and separates them with dividers.
-- Goes anywhere on any display, vertical or horizontal.
-- Shows unread counts, and previews of an app's windows if you turn them on.
-- Shows the battery as a ring around the dock.
-- Changes size, color and transparency to suit you.
-- Keeps several setups, each with its own icons.
+[Working on Moor](CONTRIBUTING.md) has the details, and covers signing and releases.
 
-Right-click an icon, or click the dots at the end of the dock, to see what you can do. Moor needs no special permissions, except for window previews and app shortcuts if you turn them on.
-
-## More
-
-- [Using Moor](GUIDE.md): every feature, updating and permissions
-- [Working on Moor](CONTRIBUTING.md): building, testing, signing and releasing
-
-If you find Moor useful, you can [sponsor its development](https://github.com/sponsors/trust-me-bruh). Moor is free under the [MIT license](LICENSE).
+[MIT license](LICENSE)

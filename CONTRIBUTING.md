@@ -1,6 +1,6 @@
 # Working on Moor
 
-How to build, test, sign and release Moor. To install and use it, see the [README](README.md).
+How to build, test, sign and release Moor. To install and use it, see [Using Moor](GUIDE.md).
 
 ## Building
 
@@ -49,6 +49,6 @@ Homebrew and the download link both give people the latest release, not what is 
 
     ./make-installer.sh
 
-This makes `build/Moor.dmg`, for Apple silicon and Intel Macs. Attach it to a GitHub release under that exact name, because the download link in the README always points to `Moor.dmg` in the latest release.
+This makes `build/Moor.dmg`, for Apple silicon and Intel Macs. Attach it to a GitHub release under that exact name, because the download link in [Using Moor](GUIDE.md#install) always points to `Moor.dmg` in the latest release.
 
 Make every released installer on a Mac with the same [signing](#signing) certificate. macOS then sees each version as the same app and people keep their permissions when they update. Keep a private backup of the signing folder, because a new certificate makes everyone allow Moor again. Anyone who gets the key could make an app that uses the permissions people gave Moor, so never put it in this repository or on GitHub.
