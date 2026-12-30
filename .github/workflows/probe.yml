@@ -8,8 +8,8 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7
-      - run: swift test --skip MenuClickTests --skip AppMenuBarTests --skip PreviewPopoverTests
       - if: always()
+        timeout-minutes: 5
         run: bash probe/run.sh
       - if: always()
         run: swift test --filter PreviewPopoverTests

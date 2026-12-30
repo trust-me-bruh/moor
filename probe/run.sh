@@ -1,14 +1,16 @@
 set +e
+exec 2>&1
+PS4='+ $SECONDS: '
 t() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 db="$HOME/Library/Application Support/com.apple.TCC/TCC.db"
 grant() { sudo sqlite3 "$db" "drop table if exists tmpx; create table tmpx as select * from access where service='kTCCServiceAppleEvents' and client='/bin/bash' limit 1; update tmpx set client='$1', client_type=$2, auth_value=2, csreq=NULL, indirect_object_identifier_type=0, indirect_object_identifier='$3', indirect_object_code_identity=NULL; insert or replace into access select * from tmpx; drop table tmpx;"; }
-shot() { screencapture -x /tmp/s.png; sips -Z 1400 -s format jpeg -s formatOptions 45 /tmp/s.png --out /tmp/s.jpg >/dev/null; echo "SHOT $1 $(base64 -i /tmp/s.jpg | tr -d '\n')"; }
+shot() { t 10 screencapture -x /tmp/s.png; sips -Z 1400 -s format jpeg -s formatOptions 45 /tmp/s.png --out /tmp/s.jpg >/dev/null; echo "SHOT $1 $(base64 -i /tmp/s.jpg | tr -d '\n')"; }
 music() { t 20 osascript -e "tell application \"Music\" to $1"; }
 for c in /bin/bash /opt/hca/hosted-compute-agent /usr/bin/osascript /tmp/probe; do grant $c 1 com.apple.Music; grant $c 1 com.spotify.client; done
 sudo killall tccd
-brew install --cask spotify 2>&1 | tail -1 &
-pip3 install --break-system-packages -q mutagen pillow 2>&1 | tail -1
-for i in 1 2 3; do say -o /tmp/song$i.m4a --file-format=m4af "this is a rather long song number $i that goes on and on and on, and then goes on further still, until it ends at some point, but not yet, because there is more to say about it, and so on and so forth, until the very end of the song"; done
+t 90 brew install --cask spotify 2>&1 | tail -1 &
+t 60 pip3 install --break-system-packages -q mutagen pillow 2>&1 | tail -1
+for i in 1 2 3; do t 20 say -o /tmp/song$i.m4a --file-format=m4af "this is a rather long song number $i that goes on and on and on, and then goes on further still, until it ends at some point, but not yet, because there is more to say about it, and so on and so forth, until the very end of the song"; done
 python3 - <<'P'
 from mutagen.mp4 import MP4, MP4Cover
 from PIL import Image
@@ -17,7 +19,7 @@ for i,(n,a,c) in enumerate([("Harbor Lights","The Moorings",(40,110,200)),("Low 
     b=io.BytesIO(); Image.new("RGB",(300,300),c).save(b,"PNG")
     f=MP4(f"/tmp/song{i}.m4a"); f["\xa9nam"]=n; f["\xa9ART"]=a; f["covr"]=[MP4Cover(b.getvalue(),MP4Cover.FORMAT_PNG)]; f.save()
 P
-swiftc probe/main.swift -o /tmp/probe & swiftc probe/mouse.swift -o /tmp/mouse & ./build.sh & wait
+swiftc probe/main.swift -o /tmp/probe & swiftc probe/mouse.swift -o /tmp/mouse & ./build.sh & wait; echo "$SECONDS built"
 mkdir -p "$HOME/Library/Application Support/Moor"
 cat > "$HOME/Library/Application Support/Moor/config.json" <<'J'
 {"activeIndex":0,"autoHide":false,"edge":"bottom","iconSize":48,"showRunningApps":false,"magnification":false,
@@ -25,12 +27,12 @@ cat > "$HOME/Library/Application Support/Moor/config.json" <<'J'
 {"id":"22222222-2222-2222-2222-222222222222","kind":"file","target":"/System/Applications/Music.app"},
 {"id":"33333333-3333-3333-3333-333333333333","kind":"file","target":"/Applications/Spotify.app"}]}]}
 J
-open -a Music; open /Applications/Spotify.app; sleep 8
+sudo xattr -dr com.apple.quarantine /Applications/Spotify.app; echo "$SECONDS open"; t 20 open -a Music; t 20 open /Applications/Spotify.app; sleep 6; echo "$SECONDS opened"
 for i in 1 2 3; do music "add POSIX file \"/tmp/song$i.m4a\""; done
 music "play (first track of library playlist 1 whose name is \"Harbor Lights\")"; sleep 1
 music "get {player state, name of current track}"
 echo "--- probe"; t 20 /tmp/probe
-open build/Moor.app; sleep 4; /tmp/mouse list
+echo "$SECONDS moor"; t 20 open build/Moor.app; sleep 4; /tmp/mouse list
 read x y w h l < <(/tmp/mouse list | tail -1)
 mx=$(echo "$x+34"|bc); my=$(echo "$y+34"|bc); sx=$(echo "$x+90"|bc)
 /tmp/mouse move $mx $my; sleep 2; echo "--- no permission"; /tmp/mouse list; shot ask
