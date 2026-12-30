@@ -208,6 +208,7 @@ struct DockView: View {
             menu.addButton("Show Window Previews", isOn: store.config.showsPreviews) { store.togglePreviews() }
         }
         menu.addLine()
+        menu.addButton(Updater.title) { Updater.run() }
         menu.addButton("Restart Moor") { AppControl.restart() }
         menu.addButton("Quit Moor") { NSApp.terminate(nil) }
         menu.addLine()

@@ -161,7 +161,9 @@ final class MenuClickTests {
     @Test func theRestOfTheDockOpensItsOwnMenu() async throws {
         let window = try await open()
         #expect(try await menu(at: 3, .rightMouseDown).titles.hasPrefix("Setups"))
-        #expect(try await menu(at: window.frame.width - DockView.padding - 9, .leftMouseDown).titles.hasPrefix("Setups"))
+        let dots = try await menu(at: window.frame.width - DockView.padding - 9, .leftMouseDown).titles
+        #expect(dots.hasPrefix("Setups"))
+        #expect(dots.contains("Update Moor…, Restart Moor"))
     }
 
     /// Menus used to stay in memory for as long as Moor ran.
