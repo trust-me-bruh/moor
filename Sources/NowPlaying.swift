@@ -197,7 +197,7 @@ struct PlayerConnection {
             let event = PlayerEvents.event(for: command, in: player)
             await inBackground { _ = try? PlayerEvents.send(event.suite, event.name, to: process) }
         }, cover: { song in
-            if player == .music { return await inBackground { PlayerEvents.musicCover(from: process) }.flatMap(NSImage.init) }
+            if player == .music { return await inBackground { PlayerEvents.musicCover(from: process) }.flatMap { NSImage(data: $0) } }
             guard let url = song.cover else { return nil }
             var request = URLRequest(url: url, timeoutInterval: 10)
             request.httpShouldHandleCookies = false
