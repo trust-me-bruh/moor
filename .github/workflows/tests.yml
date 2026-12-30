@@ -35,6 +35,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      # The tests open Chrome, and macOS would ask first because Chrome was downloaded.
+      - name: Let Chrome open
+        run: sudo xattr -dr com.apple.quarantine "/Applications/Google Chrome.app"
       - name: Run the tests
         run: ./test.sh
       # Without the certificate from setup-signing.sh, the build is signed for the runner only.

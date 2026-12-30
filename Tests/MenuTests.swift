@@ -3,14 +3,14 @@ import Testing
 @testable import Moor
 
 /// Spells out a menu's titles, such as "Keep in Dock, Keep in Folder [New Folder…], -, Quit".
-private func titles(_ menu: NSMenu) -> String {
+func titles(_ menu: NSMenu) -> String {
     menu.items.map { item in
         if item.isSeparatorItem { return "-" }
         return item.submenu.map { "\(item.title) [\(titles($0))]" } ?? item.title
     }.joined(separator: ", ")
 }
 
-@MainActor private func pick(_ title: String, in menu: NSMenu) throws {
+@MainActor func pick(_ title: String, in menu: NSMenu) throws {
     // Menus send their actions through the app.
     _ = NSApplication.shared
     let index = menu.indexOfItem(withTitle: title)
@@ -162,6 +162,13 @@ final class MenuClickTests {
         let window = try await open()
         #expect(try await menu(at: 3, .rightMouseDown).titles.hasPrefix("Setups"))
         #expect(try await menu(at: window.frame.width - DockView.padding - 9, .leftMouseDown).titles.hasPrefix("Setups"))
+    }
+
+    /// Offered only while there is a permission to ask for.
+    @Test func offersToAllowAppShortcuts() async throws {
+        _ = try await open()
+        let shown = try await menu(at: 3, .rightMouseDown).titles
+        #expect(shown.contains("Allow App Shortcuts…") == !AXIsProcessTrusted())
     }
 
     /// Menus used to stay in memory for as long as Moor ran.

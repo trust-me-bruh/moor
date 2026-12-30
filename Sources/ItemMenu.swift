@@ -8,6 +8,7 @@ enum ItemMenu {
         let isInFolder = store.active.folder(holding: item.id) != nil
         let movesVertically = store.config.isVertical && !isInFolder
 
+        addCommands(to: menu, for: item, in: store)
         if item.kind == .file, let path = item.target {
             menu.addButton("Show in Finder") {
                 NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
@@ -58,9 +59,35 @@ enum ItemMenu {
 
     /// For an open app that is not pinned.
     static func fill(_ menu: NSMenu, forOpenApp item: DockItem, in store: DockStore) {
+        addCommands(to: menu, for: item, in: store)
         menu.addButton("Keep in Dock") { store.add([item]) }
         addFolders(to: menu, title: "Keep in Folder", for: item, in: store)
         addQuit(to: menu, for: item, in: store)
+    }
+
+    /// What the open app itself offers for making something new, such as New Tab, and the profiles of a browser.
+    private static func addCommands(to menu: NSMenu, for item: DockItem, in store: DockStore) {
+        guard item.isApp, let process = store.processes(of: item).first else { return }
+        let commands = AppMenuBar.commands(of: process)
+        add(commands.new, to: menu) { AppMenuBar.pick($0, in: process) }
+        add(commands.profiles, to: menu) { AppMenuBar.pick($0, in: process) }
+    }
+
+    /// Adds a group of commands with a line after it.
+    static func add(_ commands: [AppCommand], to menu: NSMenu, pick: @escaping (AppCommand) -> Void) {
+        guard !commands.isEmpty else { return }
+        for command in commands {
+            if command.children.isEmpty {
+                menu.addButton(command.title, isOn: command.isOn) { pick(command) }
+            } else {
+                menu.addSubmenu(command.title) { menu in
+                    for child in command.children where !child.title.isEmpty {
+                        menu.addButton(child.title, isOn: child.isOn) { pick(child) }
+                    }
+                }
+            }
+        }
+        menu.addLine()
     }
 
     /// Lists the folders an item can go in, with a new one at the end.

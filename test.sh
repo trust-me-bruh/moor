@@ -17,5 +17,9 @@ run() {
         exit 1
     fi
 }
-run --skip MenuClickTests "$@"
-if [ -n "${GITHUB_ACTIONS-}" ]; then run --filter MenuClickTests; fi
+run --skip MenuClickTests --skip AppMenuBarTests "$@"
+if [ -n "${GITHUB_ACTIONS-}" ]; then
+    run --filter MenuClickTests
+    # Opens other apps and waits for them, which upsets the timing of the other tests.
+    run --filter AppMenuBarTests
+fi
