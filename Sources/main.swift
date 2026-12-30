@@ -145,6 +145,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             add("Show Window Previews", #selector(togglePreviews), to: menu).state =
                 store.config.showsPreviews ? .on : .off
         }
+        if !PreviewAccess.canPickWindows {
+            add("Allow App Shortcuts…", #selector(allowShortcuts), to: menu)
+        }
         add("Hide Automatically", #selector(toggleAutoHide), to: menu).state =
             store.config.autoHide ? .on : .off
 
@@ -248,6 +251,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func toggleBadges() { store.toggleBadges() }
 
     @objc private func togglePreviews() { store.togglePreviews() }
+
+    @objc private func allowShortcuts() { PreviewAccess.requestAccessibility() }
 
     @objc private func toggleRunningApps() { store.update { $0.showRunningApps.toggle() } }
 
