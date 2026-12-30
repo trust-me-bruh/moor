@@ -3,6 +3,11 @@ import Combine
 import ScreenCaptureKit
 import SwiftUI
 
+func trace(_ text: @autoclosure () -> String) {
+    guard ProcessInfo.processInfo.environment["MOOR_TRACE"] != nil else { return }
+    FileHandle.standardError.write(Data("TRACE \(ProcessInfo.processInfo.systemUptime) \(text())\n".utf8))
+}
+
 /// What macOS has to allow before Moor can show and pick out other apps' windows.
 @MainActor
 enum PreviewAccess {
@@ -84,8 +89,12 @@ final class PreviewModel: ObservableObject {
     /// Lists the windows again and takes new pictures of them.
     @available(macOS 14, *)
     func refresh(processes: Set<pid_t>, scale: CGFloat) async {
-        guard let content = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false),
-              !Task.isCancelled else { return }
+        let content: SCShareableContent
+        do { content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false) } catch {
+            trace("content failed: \(error)"); return
+        }
+        guard !Task.isCancelled else { trace("cancelled after content"); return }
+        trace("content has \(content.windows.count) windows, own \(content.windows.filter { w in w.owningApplication.map { processes.contains($0.processID) } ?? false }.map { "\($0.windowID) \($0.frame) layer \($0.windowLayer) on \($0.isOnScreen) \($0.title ?? "-")" })")
         let candidates = content.windows.filter { window in
             guard let owner = window.owningApplication, processes.contains(owner.processID) else { return false }
             return window.windowLayer == 0 && window.frame.width >= 80 && window.frame.height >= 60
@@ -275,9 +284,9 @@ final class PreviewPopover {
         popover.animates = false
         // The tile may be gone or somewhere else after any change to the dock.
         store.$config.dropFirst().receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.close() }.store(in: &subscriptions)
+            .sink { [weak self] _ in trace("config changed"); self?.close() }.store(in: &subscriptions)
         store.$runningApps.dropFirst().receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.close() }.store(in: &subscriptions)
+            .sink { [weak self] in trace("running apps changed: \($0.map { ($0 as NSString).lastPathComponent })"); self?.close() }.store(in: &subscriptions)
     }
 
     var isOpen: Bool { model != nil }
@@ -292,6 +301,7 @@ final class PreviewPopover {
 
     func pointerEntered(_ item: DockItem, at tile: NSView) {
         hovered = tile
+        trace("entered, recording \(PreviewAccess.canSeeWindows), running \(store.isRunning(item)), open \(isOpen)")
         openTask?.cancel()
         guard PreviewAccess.isSupported, store.config.showsPreviews, store.isRunning(item), !isBlocked(tile) else {
             return
@@ -301,6 +311,7 @@ final class PreviewPopover {
         let delay: Duration = isOpen ? .milliseconds(250) : .milliseconds(450)
         openTask = Task { [weak self] in
             try? await Task.sleep(for: delay)
+            trace("woke, cancelled \(Task.isCancelled), buttons \(NSEvent.pressedMouseButtons), hovered \(self?.hovered === tile)")
             guard !Task.isCancelled, let self, self.hovered === tile,
                   NSEvent.pressedMouseButtons == 0, !self.isBlocked(tile) else { return }
             await self.open(item, at: tile)
@@ -319,9 +330,11 @@ final class PreviewPopover {
         if PreviewAccess.canSeeWindows, #available(macOS 14, *) {
             // With the pictures in hand, the preview opens at its final size instead of growing.
             await next.refresh(processes: store.processes(of: item), scale: scale)
+            trace("refreshed, cancelled \(Task.isCancelled), windows \(next.windows.count)")
             guard !Task.isCancelled else { return }
             guard !next.windows.isEmpty else { return hide() }
         }
+        trace("showing, window visible \(tile.window?.isVisible ?? false), hovered \(hovered === tile)")
         guard let window = tile.window, window.isVisible, hovered === tile else { return }
         hide()
 
@@ -390,6 +403,7 @@ final class PreviewPopover {
     /// Leaves a preview that is about to open alone. Moving to the next tile closes one while the other gets ready.
     private func hide() {
         guard isOpen else { return }
+        trace("hide")
         model = nil
         anchor = nil
         refreshTask?.cancel()

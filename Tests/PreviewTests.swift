@@ -52,6 +52,7 @@ final class PreviewPopoverTests {
 
         // The first one closes about 400 milliseconds after it opened, and the next one takes 250 to get ready.
         for delay in [100, 150, 200, 250, 300] {
+            trace("DELAY \(delay)")
             previews.pointerEntered(finder, at: first)
             try await wait("the first preview opens") { previews.isOpen }
             try await Task.sleep(for: .milliseconds(delay))

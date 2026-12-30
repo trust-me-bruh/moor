@@ -30,7 +30,7 @@ jobs:
   test:
     name: Build and test
     runs-on: macos-26
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
@@ -39,7 +39,12 @@ jobs:
       - name: Let Chrome open
         run: sudo xattr -dr com.apple.quarantine "/Applications/Google Chrome.app"
       - name: Run the tests
-        run: ./test.sh
+        env:
+          MOOR_TRACE: 1
+        run: |
+          swift build --build-tests
+          for n in $(seq 1 12); do echo "ROUND $n together"; swift test --skip MenuClickTests --skip AppMenuBarTests 2>&1 | grep -E "TRACE|✘|Test run with|↳ the " || true; done
+          for n in $(seq 1 12); do echo "ROUND $n alone"; swift test --filter PreviewPopoverTests 2>&1 | grep -E "TRACE|✘|Test run with|↳ the " || true; done
       # Without the certificate from setup-signing.sh, the build is signed for the runner only.
       - name: Build the app and its installer
-        run: ./make-installer.sh
+        run: 'false'
