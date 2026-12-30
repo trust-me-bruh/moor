@@ -48,11 +48,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var dock: DockPanelController?
     private var hotKeys: HotKeys?
     private var badges: BadgeWatcher?
+    private var battery: BatteryWatcher?
     private var statusItem: NSStatusItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         dock = DockPanelController(store: store)
         badges = BadgeWatcher(store: store)
+        battery = BatteryWatcher(store: store)
         hotKeys = HotKeys { [store] index in store.activate(index) }
 
         let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
