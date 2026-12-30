@@ -142,8 +142,8 @@ final class MenuClickTests {
     }
 
     /// Runs the app as Moor does. Without that, closing a menu ends the test process's main loop and the process quits,
-    /// with no error and the other tests not run. It keeps running for the rest of this suite.
-    private static let startApp: Void = fromRunLoop { NSApp.run() }
+    /// with no error and the other tests not run. It keeps running until the process ends.
+    static let startApp: Void = fromRunLoop { NSApp.run() }
 
     private func icon(_ index: Int) -> CGFloat { DockView.padding + 24 + CGFloat(index) * 56 }
 

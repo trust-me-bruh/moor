@@ -152,6 +152,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             store.config.showRunningApps ? .on : .off
         add("Show Notification Counts", #selector(toggleBadges), to: menu).state =
             store.config.showsBadges ? .on : .off
+        add("Show File Shelf", #selector(toggleShelf), to: menu).state =
+            store.config.showsShelf ? .on : .off
         if PreviewAccess.isSupported {
             add("Show Window Previews", #selector(togglePreviews), to: menu).state =
                 store.config.showsPreviews ? .on : .off
@@ -260,6 +262,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func toggleAutoHide() { store.update { $0.autoHide.toggle() } }
 
     @objc private func toggleBadges() { store.toggleBadges() }
+
+    @objc private func toggleShelf() { store.toggleShelf() }
 
     @objc private func togglePreviews() { store.togglePreviews() }
 
