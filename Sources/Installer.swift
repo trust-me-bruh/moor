@@ -48,10 +48,19 @@ enum Installer {
         }
     }
 
-    /// Asks the other open copies to quit and waits for them, so two docks never show at once.
-    @MainActor static func quitOthers() async throws {
+    /// When a copy was opened, if macOS knows, and its process.
+    typealias Copy = (opened: Date?, process: pid_t)
+
+    static func isOlder(_ copy: Copy, than other: Copy) -> Bool {
+        (copy.opened ?? .distantPast, copy.process) < (other.opened ?? .distantPast, other.process)
+    }
+
+    /// Asks the other open copies to quit and waits for them, so two docks never show at once. Copies that start
+    /// together would close each other, so a dock asks only older ones.
+    @MainActor static func quitOthers(olderOnly: Bool = false) async throws {
+        func copy(_ app: NSRunningApplication) -> Copy { (app.launchDate, app.processIdentifier) }
         let others = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
-            .filter { $0 != .current }
+            .filter { $0 != .current && (!olderOnly || isOlder(copy($0), than: copy(.current))) }
         others.forEach { $0.terminate() }
         for _ in 0..<50 where others.contains(where: { !$0.isTerminated }) {
             try await Task.sleep(nanoseconds: 100_000_000)

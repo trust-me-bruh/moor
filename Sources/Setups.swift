@@ -17,7 +17,7 @@ extension NSMenu {
     }
 }
 
-/// The questions Moor asks about setups.
+/// The questions Moor asks about setups. Another one can become active while a question is open.
 @MainActor
 enum SetupPrompt {
     static func create(in store: DockStore) {
@@ -25,18 +25,20 @@ enum SetupPrompt {
     }
 
     static func rename(in store: DockStore) {
-        if let name = AppControl.ask("Rename this setup", value: store.active.name, button: "Rename") {
-            store.renameActive(to: name)
+        let setup = store.active
+        if let name = AppControl.ask("Rename this setup", value: setup.name, button: "Rename") {
+            store.rename(setup, to: name)
         }
     }
 
     static func delete(from store: DockStore) {
+        let setup = store.active
         let alert = NSAlert()
-        alert.messageText = "Delete “\(store.active.name)”?"
+        alert.messageText = "Delete “\(setup.name)”?"
         alert.informativeText = "This removes the setup from Moor. Your apps and files are not touched."
         alert.addButton(withTitle: "Delete").hasDestructiveAction = true
         alert.addButton(withTitle: "Cancel")
         NSApp.activate(ignoringOtherApps: true)
-        if alert.runModal() == .alertFirstButtonReturn { store.deleteActive() }
+        if alert.runModal() == .alertFirstButtonReturn { store.delete(setup) }
     }
 }

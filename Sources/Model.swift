@@ -174,17 +174,14 @@ final class DockStore: ObservableObject {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         fileURL = folder.appendingPathComponent("config.json")
 
-        if let data = try? Data(contentsOf: fileURL) {
-            if let saved = try? JSONDecoder().decode(DockConfig.self, from: data), !saved.setups.isEmpty {
-                config = saved
-            } else {
-                // Keep an unreadable file rather than overwriting it.
-                let stamp = Int(Date().timeIntervalSince1970)
-                let backup = folder.appendingPathComponent("config-unreadable-\(stamp).json")
-                try? FileManager.default.moveItem(at: fileURL, to: backup)
-                config = .starter
-            }
+        if let data = try? Data(contentsOf: fileURL),
+           let saved = try? JSONDecoder().decode(DockConfig.self, from: data), !saved.setups.isEmpty {
+            config = saved
         } else {
+            // Keep an unreadable file rather than overwriting it. The first time, there is none to move.
+            let stamp = Int(Date().timeIntervalSince1970)
+            let backup = folder.appendingPathComponent("config-unreadable-\(stamp).json")
+            try? FileManager.default.moveItem(at: fileURL, to: backup)
             config = .starter
         }
         config.activeIndex = min(max(config.activeIndex, 0), config.setups.count - 1)
@@ -231,14 +228,17 @@ final class DockStore: ObservableObject {
         }
     }
 
-    func renameActive(to name: String) {
-        update { $0.setups[$0.activeIndex].name = name }
+    func rename(_ setup: Setup, to name: String) {
+        guard let index = config.setups.firstIndex(where: { $0.id == setup.id }) else { return }
+        update { $0.setups[index].name = name }
     }
 
-    func deleteActive() {
-        guard config.setups.count > 1 else { return }
+    func delete(_ setup: Setup) {
+        guard config.setups.count > 1, let index = config.setups.firstIndex(where: { $0.id == setup.id }) else { return }
         update {
-            $0.setups.remove(at: $0.activeIndex)
+            $0.setups.remove(at: index)
+            // The same setup stays active, unless it is the one that went.
+            if index < $0.activeIndex { $0.activeIndex -= 1 }
             $0.activeIndex = min($0.activeIndex, $0.setups.count - 1)
         }
     }

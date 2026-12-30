@@ -88,6 +88,7 @@ final class DockPanelController {
             hideTimer?.invalidate()
             hideTimer = nil
             isHidden = false
+            panel.ignoresMouseEvents = false
         }
         layout(animated: true)
     }

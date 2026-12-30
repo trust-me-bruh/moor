@@ -43,3 +43,19 @@ jobs:
       # Without the certificate from setup-signing.sh, the build is signed for the runner only.
       - name: Build the app and its installer
         run: ./make-installer.sh
+      # Two docks would overwrite each other's settings.
+      - name: Check that opening a second copy closes the first
+        run: |
+          second="$RUNNER_TEMP/Moor.app"
+          ditto build/Moor.app "$second"
+          wait_for() { for _ in {1..60}; do if "$@"; then return; fi; sleep 1; done; pgrep -lf Moor.app; return 1; }
+          closed() { ! kill -0 "$1" 2>/dev/null; }
+          open build/Moor.app
+          wait_for pgrep -f "$PWD/build/Moor.app"
+          first="$(pgrep -f "$PWD/build/Moor.app")"
+          # Without -n, macOS may only bring the first copy forward.
+          open -n "$second"
+          wait_for pgrep -f "$second"
+          wait_for closed "$first"
+          sleep 2
+          pgrep -f "$second"
