@@ -207,6 +207,9 @@ struct DockView: View {
         if PreviewAccess.isSupported {
             menu.addButton("Show Window Previews", isOn: store.config.showsPreviews) { store.togglePreviews() }
         }
+        menu.addButton("Show Now Playing", isOn: store.config.showsNowPlaying) {
+            store.update { $0.nowPlaying = !$0.showsNowPlaying }
+        }
         if !PreviewAccess.canPickWindows {
             menu.addButton("Allow App Shortcuts…") { PreviewAccess.requestAccessibility() }
         }

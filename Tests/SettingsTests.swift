@@ -51,6 +51,7 @@ struct SettingsTests {
         #expect(store.config.magnifies)
         #expect(!store.config.showsPreviews)
         #expect(store.config.showsBadges)
+        #expect(store.config.showsNowPlaying)
         #expect(store.config.background == nil)
         #expect(store.config.transparency == nil)
         #expect(try folder.names() == ["config.json"])
@@ -79,6 +80,7 @@ struct SettingsTests {
             $0.magnification = false
             $0.windowPreviews = true
             $0.badges = false
+            $0.nowPlaying = false
         }
 
         let reopened = settings.store()

@@ -64,6 +64,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         dock = DockPanelController(store: store)
         badges = BadgeWatcher(store: store)
         battery = BatteryWatcher(store: store)
+        // Listens from the start, because Music only announces a song when it changes.
+        _ = MusicAnnouncements.shared
         hotKeys = HotKeys { [store] index in store.activate(index) }
 
         let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -156,6 +158,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             add("Show Window Previews", #selector(togglePreviews), to: menu).state =
                 store.config.showsPreviews ? .on : .off
         }
+        add("Show Now Playing", #selector(toggleNowPlaying), to: menu).state =
+            store.config.showsNowPlaying ? .on : .off
         if !PreviewAccess.canPickWindows {
             add("Allow App Shortcuts…", #selector(allowShortcuts), to: menu)
         }
@@ -262,6 +266,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func toggleBadges() { store.toggleBadges() }
 
     @objc private func togglePreviews() { store.togglePreviews() }
+
+    @objc private func toggleNowPlaying() { store.update { $0.nowPlaying = !$0.showsNowPlaying } }
 
     @objc private func allowShortcuts() { PreviewAccess.requestAccessibility() }
 

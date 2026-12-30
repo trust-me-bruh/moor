@@ -113,6 +113,8 @@ struct DockConfig: Codable, Equatable {
     var windowPreviews: Bool?
     /// On unless turned off.
     var badges: Bool?
+    /// On unless turned off. macOS asks for its permission when it is first used.
+    var nowPlaying: Bool?
     /// On unless turned off.
     var magnification: Bool?
     /// Frosted when nil.
@@ -129,6 +131,7 @@ struct DockConfig: Codable, Equatable {
     var magnifies: Bool { magnification ?? true }
     var showsPreviews: Bool { windowPreviews ?? false }
     var showsBadges: Bool { badges ?? true }
+    var showsNowPlaying: Bool { nowPlaying ?? true }
 
     var isVertical: Bool { vertical ?? edge.isVertical }
 

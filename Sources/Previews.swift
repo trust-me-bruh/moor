@@ -27,7 +27,7 @@ enum PreviewAccess {
         _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
     }
 
-    private static func openSettings(_ pane: String) {
+    static func openSettings(_ pane: String) {
         guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") else { return }
         NSWorkspace.shared.open(url)
     }
@@ -75,11 +75,33 @@ final class PreviewModel: ObservableObject {
     nonisolated static let pictureSize = CGSize(width: 180, height: 112)
 
     let item: DockItem
+    /// Off when only the song is shown.
+    let showsWindows: Bool
+    /// Set for an app that plays music.
+    let nowPlaying: NowPlayingModel?
     @Published private(set) var windows: [AppWindow] = []
     @Published private(set) var hiddenCount = 0
     @Published private(set) var pictures: [CGWindowID: CGImage] = [:]
 
-    init(item: DockItem) { self.item = item }
+    init(item: DockItem, showsWindows: Bool = true, nowPlaying: NowPlayingModel? = nil) {
+        self.item = item
+        self.showsWindows = showsWindows
+        self.nowPlaying = nowPlaying
+    }
+
+    /// Without Screen Recording, a note about that takes the place of the windows.
+    var hasContents: Bool {
+        nowPlaying?.hasCard == true || (showsWindows && (!PreviewAccess.canSeeWindows || !windows.isEmpty))
+    }
+
+    /// Asks the player and looks at the windows at the same time, so neither has to wait for the other.
+    func refreshAll(processes: Set<pid_t>, scale: CGFloat) async {
+        async let song: Void? = nowPlaying?.refresh()
+        if showsWindows, PreviewAccess.canSeeWindows, #available(macOS 14, *) {
+            await refresh(processes: processes, scale: scale)
+        }
+        await song
+    }
 
     /// Lists the windows again and takes new pictures of them.
     @available(macOS 14, *)
@@ -149,18 +171,26 @@ final class PreviewModel: ObservableObject {
     }
 }
 
-/// What a preview shows: a picture for each window, or what is needed before there can be any.
+/// What a preview shows: the song of an app that plays music, and a picture for each window, or what is needed before
+/// there can be any.
 struct PreviewContents: View {
     @ObservedObject var model: PreviewModel
     let isVertical: Bool
     var onPick: (AppWindow) -> Void = { _ in }
     var onAllowRecording: () -> Void = {}
     var onAllowAccessibility: () -> Void = {}
+    var onAllowPlayer: () -> Void = {}
+    var onTurnOffPlayer: () -> Void = {}
 
     var body: some View {
-        Group {
-            if PreviewAccess.canSeeWindows {
-                windowGrid
+        VStack(alignment: .leading, spacing: 10) {
+            if let nowPlaying = model.nowPlaying {
+                NowPlayingCard(model: nowPlaying, onAllow: onAllowPlayer, onTurnOff: onTurnOffPlayer)
+            }
+            if !model.showsWindows {
+                EmptyView()
+            } else if PreviewAccess.canSeeWindows {
+                if !model.windows.isEmpty { windowGrid }
             } else {
                 permissionNote("Allow Moor under Screen Recording to see your windows here, then restart Moor. "
                                + "If it is already on, remove it from the list and add it again.",
@@ -269,8 +299,12 @@ final class PreviewPopover {
     /// Set by the dock.
     weak var folders: FolderPopover?
 
-    init(store: DockStore) {
+    /// Tests use players of their own.
+    private let connect: @MainActor (MusicPlayer, pid_t) -> PlayerConnection
+
+    init(store: DockStore, connect: @escaping @MainActor (MusicPlayer, pid_t) -> PlayerConnection = PlayerConnection.live) {
         self.store = store
+        self.connect = connect
         popover.behavior = .applicationDefined
         popover.animates = false
         // The tile may be gone or somewhere else after any change to the dock.
@@ -290,12 +324,16 @@ final class PreviewPopover {
         return !folders.holds(tile)
     }
 
+    private var showsWindows: Bool { PreviewAccess.isSupported && store.config.showsPreviews }
+
+    private func player(of item: DockItem) -> MusicPlayer? {
+        store.config.showsNowPlaying ? MusicPlayer(item) : nil
+    }
+
     func pointerEntered(_ item: DockItem, at tile: NSView) {
         hovered = tile
         openTask?.cancel()
-        guard PreviewAccess.isSupported, store.config.showsPreviews, store.isRunning(item), !isBlocked(tile) else {
-            return
-        }
+        guard showsWindows || player(of: item) != nil, store.isRunning(item), !isBlocked(tile) else { return }
         if isOpen && anchor === tile { return }
         // Long enough that crossing the dock, or other tiles on the way to an open preview, opens nothing.
         let delay: Duration = isOpen ? .milliseconds(250) : .milliseconds(450)
@@ -314,14 +352,17 @@ final class PreviewPopover {
     }
 
     private func open(_ item: DockItem, at tile: NSView) async {
-        let next = PreviewModel(item: item)
-        let scale = tile.window?.backingScaleFactor ?? 2
-        if PreviewAccess.canSeeWindows, #available(macOS 14, *) {
-            // With the pictures in hand, the preview opens at its final size instead of growing.
-            await next.refresh(processes: store.processes(of: item), scale: scale)
-            guard !Task.isCancelled else { return }
-            guard !next.windows.isEmpty else { return hide() }
+        let processes = store.processes(of: item)
+        let process = processes.first
+        let nowPlaying = player(of: item).flatMap { player in
+            process.map { NowPlayingModel(player: player, connection: connect(player, $0)) }
         }
+        let next = PreviewModel(item: item, showsWindows: showsWindows, nowPlaying: nowPlaying)
+        let scale = tile.window?.backingScaleFactor ?? 2
+        // With the pictures in hand, the preview opens at its final size instead of growing.
+        await next.refreshAll(processes: processes, scale: scale)
+        guard !Task.isCancelled else { return }
+        guard next.hasContents else { return hide() }
         guard let window = tile.window, window.isVisible, hovered === tile else { return }
         hide()
 
@@ -333,6 +374,12 @@ final class PreviewPopover {
         }, onAllowAccessibility: { [weak self] in
             self?.close()
             PreviewAccess.requestAccessibility()
+        }, onAllowPlayer: { [weak self] in
+            self?.close()
+            if let process { Task { await PlayerConnection.requestPermission(process: process) } }
+        }, onTurnOffPlayer: { [weak self] in
+            self?.close()
+            self?.store.update { $0.nowPlaying = false }
         })
         let host = MenuHostingView(rootView: contents)
         let controller = NSViewController()
@@ -344,7 +391,9 @@ final class PreviewPopover {
         show(from: tile, in: window)
         watchPointer()
         watchClicks()
-        if PreviewAccess.canSeeWindows { keepFresh(next, host: host, scale: scale) }
+        if nowPlaying != nil || (next.showsWindows && PreviewAccess.canSeeWindows) {
+            keepFresh(next, host: host, scale: scale)
+        }
     }
 
     /// Points at the tile on the dock. In an open folder it opens beyond the folder, so it covers no other tiles.
@@ -362,16 +411,15 @@ final class PreviewPopover {
                      preferredEdge: PopoverEdge.awayFromDock(dock, isVertical: isVertical))
     }
 
-    /// Takes new pictures every second, so the preview follows what the windows show.
+    /// Looks again every second, so the preview follows the song and what the windows show.
     private func keepFresh(_ shown: PreviewModel, host: NSView, scale: CGFloat) {
-        guard #available(macOS 14, *) else { return }
         refreshTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled, let self, self.model === shown else { return }
-                await shown.refresh(processes: self.store.processes(of: shown.item), scale: scale)
+                await shown.refreshAll(processes: self.store.processes(of: shown.item), scale: scale)
                 guard !Task.isCancelled, self.model === shown else { return }
-                guard !shown.windows.isEmpty else { return self.hide() }
+                guard shown.hasContents else { return self.hide() }
                 // SwiftUI applies the change on the next pass, so measure after it.
                 await Task.yield()
                 host.layoutSubtreeIfNeeded()
