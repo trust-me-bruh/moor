@@ -133,6 +133,14 @@ func jump(_ way: String, _ p: pid_t, _ w: Win) {
     case "front+key": front(p, w.id); makeKey(p, w.id)
     case "token": if let e = bruteForce(p, w.id) { raise(e); AXUIElementSetAttributeValue(app, "AXFrontmost" as CFString, kCFBooleanTrue) }
     case "front+key+token": front(p, w.id); makeKey(p, w.id); if let e = bruteForce(p, w.id) { raise(e) }
+    case "first+raise", "raise twice", "raise+front":
+        guard let e = bruteForce(p, w.id) else { return }
+        let start = Date()
+        if way == "first+raise" { AXUIElementSetAttributeValue(app, "AXFrontmost" as CFString, kCFBooleanTrue); raise(e); return }
+        raise(e); AXUIElementSetAttributeValue(app, "AXFrontmost" as CFString, kCFBooleanTrue)
+        while Date().timeIntervalSince(start) < 2, wins(p).first(where: { $0.id == w.id })?.on != true { nap(0.03) }
+        print("    on screen after \(Int(Date().timeIntervalSince(start) * 1000)) ms")
+        if way == "raise+front" { front(p, w.id) } else { raise(e) }
     case "menu":
         guard let bar = attr(app, "AXMenuBar") else { return print("    no menu bar") }
         for m in kids(bar as! AXUIElement) where attr(m, "AXTitle") as? String == "Window" {
@@ -175,6 +183,14 @@ case "fullscreen":
     let p = pid(args[1])!
     if let w = attr(AXUIElementCreateApplication(p), "AXFocusedWindow") { print("full screen:", AXUIElementSetAttributeValue(w as! AXUIElement, "AXFullScreen" as CFString, kCFBooleanTrue).rawValue) }
     nap(3); layout()
+case "diag":
+    func tree(_ e: AXUIElement, _ d: Int, _ pad: String) {
+        print(pad, attr(e, "AXRole") as? String ?? "-", attr(e, "AXIdentifier") as? String ?? "", attr(e, "AXTitle") as? String ?? "", attr(e, "AXDescription") as? String ?? "")
+        if d > 0 { kids(e).prefix(12).forEach { tree($0, d - 1, pad + "  ") } }
+    }
+    NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Mission Control.app")); nap(4)
+    for a in NSWorkspace.shared.runningApplications { print(a.processIdentifier, a.bundleIdentifier ?? "-", a.isActive ? "ACTIVE" : "") }
+    for b in ["com.apple.dock", "com.apple.WindowManager"] { if let p = pid(b) { print("==", b); tree(AXUIElementCreateApplication(p), 7, "") } }
 case "scan": _ = bruteForce(pid(args[1])!, 4_000_000_000); _ = bruteForce(pid("com.apple.finder")!, 4_000_000_000)
 case "jump":    // jump <bundle> <from: finder|self> <rounds> ways...
     let p = pid(args[1])!, app = AXUIElementCreateApplication(p)
@@ -183,6 +199,11 @@ case "jump":    // jump <bundle> <from: finder|self> <rounds> ways...
         var ok = 0, total = 0
         for round in 0..<Int(args[3])! {
             for t in wins(p) where !t.title.isEmpty && !holding(t.id).contains(home) && !holding(t.id).isEmpty {
+                if let cover = pid("com.apple.TextEdit"), cover != p, let place = desks().all.firstIndex(where: { holding(t.id).contains($0.id) }) {
+                    go(place)   // Put another app's window over the one to jump to.
+                    if let c = wins(cover).first(where: { $0.on }), let e = bruteForce(cover, c.id) { raise(e); front(cover, c.id); nap(0.5) }
+                    print("    covered by", wins().first { $0.on }?.title ?? "-")
+                }
                 go(0)
                 if args[2] == "finder" { NSRunningApplication(processIdentifier: pid("com.apple.finder")!)?.activate(options: []) }
                 else if let here = wins(p).first(where: { $0.on }) { front(p, here.id); makeKey(p, here.id) }

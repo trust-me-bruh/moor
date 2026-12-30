@@ -12,8 +12,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, xcode-27]
-        app: [chrome, textedit]
+        include:
+          - { os: macos-26, app: chrome }
+          - { os: xcode-27, app: diag }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:

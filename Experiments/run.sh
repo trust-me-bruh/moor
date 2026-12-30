@@ -18,6 +18,11 @@ done
 p() { local app=$1; shift; : > /tmp/out; perl -e 'alarm shift; exec @ARGV' 400 open -W -n --stdout /tmp/out --stderr /tmp/out "$PWD/$app.app" --args "$@"; cat /tmp/out; }
 shot() { screencapture -x "$RUNNER_TEMP/shots/$1.png"; }
 mkdir -p "$RUNNER_TEMP/shots"
+pic() { screencapture -x /tmp/a.png; sips -Z 900 -s format jpeg -s formatOptions 45 /tmp/a.png --out /tmp/a.jpg >/dev/null; echo "PIC $1 $(base64 -i /tmp/a.jpg)"; }
+if [ "$1" = diag ]; then
+    pic before; p Allowed diag; pic missioncontrol; p Allowed add 1; pic after; ps aux | grep -E "Dock|WindowManager" | grep -v grep
+    exit
+fi
 p Allowed raw
 p Allowed add 2
 shot added
@@ -31,18 +36,6 @@ for n in 1 2 3; do
     shot "desktop$n"
 done
 case "$1" in chrome) b=com.google.Chrome ;; *) b=com.apple.TextEdit ;; esac
-p Allowed names
-p Allowed map com.google.Chrome com.apple.TextEdit
-p Plain map com.google.Chrome com.apple.TextEdit
-p Allowed scan $b
-p Allowed jump $b finder 1 activate front+key
-p Allowed jump $b finder 4 token menu
-p Allowed jump $b self 1 activate front+key
-p Allowed jump $b self 4 token menu
-p Allowed go 1; p Allowed fullscreen $b; shot full
-p Allowed names
-p Allowed jump $b finder 2 token menu
-echo "With automatic rearranging off"
-defaults write com.apple.dock mru-spaces -bool false; killall Dock; sleep 4
-p Allowed jump $b finder 1 token
-p Allowed names
+p Allowed jump $b finder 2 "first+raise" "raise twice" "raise+front"
+p Allowed jump $b self 2 "raise twice" "raise+front"
+pic end
