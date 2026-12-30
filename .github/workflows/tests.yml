@@ -46,12 +46,16 @@ jobs:
       # Two docks would overwrite each other's settings.
       - name: Check that opening a second copy closes the first
         run: |
-          ditto build/Moor.app "$RUNNER_TEMP/Moor.app"
+          second="$RUNNER_TEMP/Moor.app"
+          ditto build/Moor.app "$second"
+          wait_for() { for _ in {1..60}; do if "$@"; then return; fi; sleep 1; done; pgrep -lf Moor.app; return 1; }
+          closed() { ! kill -0 "$1" 2>/dev/null; }
           open build/Moor.app
-          sleep 5
-          first="$(pgrep -x Moor)"
-          open "$RUNNER_TEMP/Moor.app"
-          sleep 10
-          open="$(pgrep -x Moor)"
-          echo "First: $first. Open now: $open"
-          [ "$(wc -l <<< "$open")" -eq 1 ] && [ "$open" != "$first" ]
+          wait_for pgrep -f "$PWD/build/Moor.app"
+          first="$(pgrep -f "$PWD/build/Moor.app")"
+          # Without -n, macOS may only bring the first copy forward.
+          open -n "$second"
+          wait_for pgrep -f "$second"
+          wait_for closed "$first"
+          sleep 2
+          pgrep -f "$second"
