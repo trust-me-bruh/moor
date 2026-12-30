@@ -216,6 +216,7 @@ final class MenuClickTests {
         _ = NSApplication.shared
         _ = Self.startApp
         NSApp.setActivationPolicy(.accessory)
+        NSApp.mainMenu = .editing
         var isDone = false
         let timer = Timer(timeInterval: 0.5, repeats: true) { timer in
             MainActor.assumeIsolated {

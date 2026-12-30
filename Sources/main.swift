@@ -271,4 +271,5 @@ let delegate = MainActor.assumeIsolated { () -> any NSApplicationDelegate in
 }
 app.delegate = delegate
 app.setActivationPolicy(.accessory)
+app.mainMenu = .editing
 app.run()
