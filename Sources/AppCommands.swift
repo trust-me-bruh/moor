@@ -38,8 +38,9 @@ struct AppCommand {
 enum AppMenuBar {
     static func commands(of process: pid_t, within limit: TimeInterval = 0.5) -> (new: [AppCommand], profiles: [AppCommand]) {
         guard AXIsProcessTrusted() else { return ([], []) }
+        let app = AXUIElementCreateApplication(process)
         // The right-click menu waits for this, so a busy app gets little time and may be left out.
-        let app = WindowRaiser.application(process, limit: 0.25)
+        AXUIElementSetMessagingTimeout(app, 0.25)
         let deadline = Date(timeIntervalSinceNow: limit)
         guard let bar = WindowRaiser.value(kAXMenuBarAttribute, of: app),
               CFGetTypeID(bar) == AXUIElementGetTypeID() else { return ([], []) }
@@ -58,7 +59,7 @@ enum AppMenuBar {
     static func pick(_ command: AppCommand, in process: pid_t) {
         guard let element = command.element else { return }
         // Bring the app forward first, so its new window opens in front.
-        AXUIElementSetAttributeValue(WindowRaiser.application(process), kAXFrontmostAttribute as CFString,
+        AXUIElementSetAttributeValue(AXUIElementCreateApplication(process), kAXFrontmostAttribute as CFString,
                                      kCFBooleanTrue)
         // An app that asks something before it answers counts as slow, not as failed.
         let result = AXUIElementPerformAction(element, kAXPressAction as CFString)

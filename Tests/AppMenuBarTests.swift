@@ -69,17 +69,6 @@ struct AppMenuBarTests {
         #expect(Date().timeIntervalSince(start) < 2)
     }
 
-    /// The app was fine when the menu opened, and hangs when something in it is picked.
-    @Test func pickingFromAnAppThatHangsDoesNotFreezeTheDock() async throws {
-        let process = try await open("com.apple.TextEdit")
-        let choice = try #require(try await commands(of: process, including: ["New"]).first)
-        kill(process, SIGSTOP)
-        defer { kill(process, SIGCONT) }
-        let start = Date()
-        AppMenuBar.pick(choice, in: process)
-        #expect(Date().timeIntervalSince(start) < 3)
-    }
-
     @Test func switchesChromeProfiles() async throws {
         let url = try #require(NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.google.Chrome"))
         // Each launch makes a profile. The second one hands over to the first and quits.

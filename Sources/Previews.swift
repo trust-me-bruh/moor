@@ -478,11 +478,11 @@ enum WindowRaiser {
         return found.map { ($0, value(kAXTitleAttribute, of: $0) as? String ?? "", frame(of: $0)) }
     }
 
-    /// An app that has stopped responding must not freeze the dock. The limit is set for everything Moor asks, because
-    /// one set on the app itself would leave out its menus and windows.
-    static func application(_ process: pid_t, limit: Float = 1) -> AXUIElement {
-        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), limit)
-        return AXUIElementCreateApplication(process)
+    private static func application(_ process: pid_t) -> AXUIElement {
+        let app = AXUIElementCreateApplication(process)
+        // An app that has stopped responding must not freeze the dock.
+        AXUIElementSetMessagingTimeout(app, 1)
+        return app
     }
 
     static func match(_ target: AppWindow, in windows: [(element: AXUIElement, title: String, frame: CGRect?)]) -> Int? {
