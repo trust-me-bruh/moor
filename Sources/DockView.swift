@@ -211,6 +211,7 @@ struct DockView: View {
             menu.addButton("Allow App Shortcuts…") { PreviewAccess.requestAccessibility() }
         }
         menu.addLine()
+        menu.addButton(Updater.title) { Updater.run() }
         menu.addButton("Restart Moor") { AppControl.restart() }
         menu.addButton("Quit Moor") { NSApp.terminate(nil) }
         menu.addLine()

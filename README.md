@@ -10,7 +10,9 @@ The easiest way is to [download Moor](https://github.com/trust-me-bruh/moor/rele
 2. In System Settings, open Privacy & Security, scroll down to Security and click Open Anyway next to the message about Moor.
 3. Click Install. Moor goes into Applications and opens.
 
-To update, download it again and do the same. The Moor that is open quits, and the new one opens in its place. Your settings stay, and so do the [window preview](#window-previews) permissions.
+To update, choose Update Moor from the dots at the end of the dock or from the menu bar icon. It downloads the latest release, checks that it is signed by the same developer, and restarts Moor. Your settings stay, and so do the [window preview](#window-previews) permissions. Moor looks for updates only when you choose this.
+
+Versions before 0.12.0 do not have Update Moor. To update those, download Moor again and follow the steps above.
 
 You can also drag Moor onto Applications yourself. When you update that way, quit Moor from its menu first.
 
@@ -35,7 +37,7 @@ Then download, build and open Moor in Terminal:
     brew install trust-me-bruh/moor/moor
     open "$(brew --prefix moor)/Moor.app"
 
-To get the latest version later, run `brew upgrade moor` and choose Restart Moor from its menu. If you installed Moor with `--HEAD` before, run `brew uninstall moor` and install it again to switch to released versions. macOS forgets the [window preview](#window-previews) permissions on every upgrade.
+Update Moor tells you when there is a new version, but Homebrew installs it: run `brew upgrade moor` and choose Restart Moor from its menu. If you installed Moor with `--HEAD` before, run `brew uninstall moor` and install it again to switch to released versions. macOS forgets the [window preview](#window-previews) permissions on every upgrade.
 
 ## Features
 
@@ -48,7 +50,7 @@ To get the latest version later, run `brew upgrade moor` and choose Restart Moor
 - See unread counts on the icons of open apps, as in Apple's Dock. A folder adds up the counts of its apps. Turn this off with Show Notification Counts from the dots or the menu bar icon.
 - See an open app's windows by resting the pointer on its tile, on the dock or in an open folder, and click one to bring it forward. Turn this on with Show Window Previews from the dots or the menu bar icon. See [Window previews](#window-previews).
 - Drag the dock by anything but a divider, without holding still first, to put it anywhere, on any display. Position in the menu bar icon puts it back on an edge.
-- Make it vertical or horizontal wherever it sits, from the same Position menu or by clicking the dots at the end of the dock. The dots also restart or quit Moor, and show which version and build is running. Icons shrink if the dock would not fit on the display.
+- Make it vertical or horizontal wherever it sits, from the same Position menu or by clicking the dots at the end of the dock. The dots also update, restart or quit Moor, and show which version and build is running. Icons shrink if the dock would not fit on the display.
 - Icons grow as the pointer moves over them, as with magnification in Apple's Dock. Turn that off with Magnify Icons, from the dots or the menu bar icon. The clock, battery and dividers keep their size.
 - See the battery at a glance from the ring around the dock: green while charging, full or plugged in, orange when running on battery, and red below 20% when not charging. A Mac without a battery has no ring.
 - Make the dock small, medium or large with Dock Size, from the dots or the menu bar icon.
@@ -113,7 +115,7 @@ Run the unit tests after a change:
 
     ./test.sh
 
-They cover saved settings, clicking and moving tiles, dividers and folders, notification counts, the battery ring, window previews, and the dock's size and position. They show no windows and leave your own dock's settings alone. GitHub runs them on every pull request and also builds the app. The ones that click, drag or open a preview need a window on the screen, so they run only there.
+They cover updating, saved settings, clicking and moving tiles, dividers and folders, notification counts, the battery ring, window previews, and the dock's size and position. They show no windows and leave your own dock's settings alone. GitHub runs them on every pull request and also builds the app. The ones that click, drag or open a preview need a window on the screen, so they run only there.
 
 Changes reach `develop` only through pull requests. Every pull request also has to raise the version in `Info.plist`, or its check fails. Versions have three numbers and follow [semantic versioning](https://semver.org): raise the middle one for a new feature (0.7.0 to 0.8.0), and the last one for a fix or other small change (0.7.0 to 0.7.1). Run `./check-version.sh` to see whether yours does.
 

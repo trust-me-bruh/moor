@@ -154,6 +154,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             store.config.autoHide ? .on : .off
 
         menu.addItem(.separator())
+        add(Updater.title, #selector(update), to: menu)
         add("Restart Moor", #selector(restart), to: menu)
         add("Quit Moor", #selector(quit), to: menu)
         menu.addItem(.separator())
@@ -256,6 +257,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func allowShortcuts() { PreviewAccess.requestAccessibility() }
 
     @objc private func toggleRunningApps() { store.update { $0.showRunningApps.toggle() } }
+
+    @objc private func update() { Updater.run() }
 
     @objc private func restart() { AppControl.restart() }
 

@@ -4,6 +4,6 @@ Install or update Moor
 2. Open System Settings, choose Privacy & Security, and scroll down to Security. Click Open Anyway next to the message about Moor, and confirm.
 3. Click Install. Moor goes into Applications and opens. If an older Moor is open, it quits first. Your settings stay.
 
-You do this once for each version you download.
+You do this once for each version you download. After that, you can choose Update Moor from its menu instead.
 
 If that does not work, quit Moor from its menu, drag Moor onto the Applications folder next to it, and open it from there.
