@@ -68,13 +68,14 @@ nav a{text-decoration:none;min-height:44px;display:flex;align-items:center}nav a
 .ck{display:grid;place-content:center;text-align:center;line-height:1.15;white-space:nowrap}
 .ck b{font-weight:600;font-variant-numeric:tabular-nums}.ck span{opacity:.75}
 .bt b{position:absolute;inset:0;display:grid;place-content:center;font-weight:600}
+.bdg{position:absolute;top:-5%;right:-6%;height:1.47em;min-width:1.47em;padding:0 .41em;border-radius:1em;background:#ed332e;color:#fff;font-weight:600;line-height:1.47em;text-align:center;box-shadow:0 1px 2px #0005}
 .more{cursor:pointer}.more svg{filter:none}.more:hover{background:color-mix(in srgb,var(--fg) 14%,transparent)}
 .ptr{position:absolute;width:26px;pointer-events:none;z-index:4;filter:drop-shadow(0 2px 2px #0006)}
 .pop{position:absolute;z-index:9;background:var(--menu);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px #0018304d;font:15px/1.3 -apple-system,BlinkMacSystemFont,Inter,"Helvetica Neue",sans-serif;-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
 .menu{padding:6px;width:236px;max-height:430px;overflow-y:auto}
 .menu button,.menu a{display:flex;align-items:center;gap:8px;width:100%;min-height:30px;padding:4px 8px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer}
 @media(pointer:coarse){.menu button,.menu a{min-height:42px}}
-.menu button:hover,.menu a:hover,.menu button:focus-visible{background:#0a64d8;color:#fff}
+.menu .hot,.menu button:hover,.menu a:hover,.menu button:focus-visible{background:#0a64d8;color:#fff}
 .menu .s{padding-left:16px}.menu .k{width:12px;flex:none}.menu .r{margin-left:auto}
 .menu hr{border:0;border-top:1px solid var(--line);margin:5px 8px}.menu small{display:block;padding:5px 8px;opacity:.65;font-size:13px}
 .dotc{width:14px;height:14px;border-radius:9px;border:1px solid #8889;flex:none}
@@ -84,10 +85,13 @@ nav a{text-decoration:none;min-height:44px;display:flex;align-items:center}nav a
 /* Panels */
 .quad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .quad section{padding:clamp(34px,4.6vw,68px) max(5vw,16px);display:flex;flex-direction:column}
-.quad section:nth-child(odd){padding-left:max(5vw,16px,(100vw - 1240px)/2)}
+.quad section:nth-child(1),.quad section:nth-child(4){padding-left:max(5vw,16px,(100vw - 1240px)/2)}
 .quad p{margin-top:14px;max-width:33em}
 .qred{background:var(--red);color:#fff}.qdeep{background:var(--deep);color:#fff}
 .quad .wide{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:center}.wide .stage{height:150px;margin:0}
+.quad section.wide{padding-inline:max(5vw,16px,(100vw - 1240px)/2)}.wide+.wide{border-top:1px solid var(--line)}
+.shot{left:50%;transform:translateX(-50%);top:0;pointer-events:none}
+.fo figure{position:relative}.fo .bdg{right:7px;top:-4px;font-size:12px}
 .stage{position:relative;margin-top:auto;height:300px}
 .wins{display:flex;gap:4px;padding:10px;left:50%;transform:translateX(-50%);top:16px}
 .wins figure{padding:6px;border-radius:9px;font-size:13px;text-align:center}.wins figure:first-child{background:#0a64d833}
@@ -102,6 +106,7 @@ nav a{text-decoration:none;min-height:44px;display:flex;align-items:center}nav a
 .tr{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:center}.tr span{padding-top:4px;margin-right:4px}
 .tr button{min-height:44px;min-width:58px;border:2px solid #ffffff60;border-radius:10px;background:none;color:#fff;font:600 16px Overpass,sans-serif;padding:4px 10px 0;cursor:pointer}
 .tr button[aria-pressed=true]{background:#fff;color:#062a4d}
+.bt3 button{border-color:var(--line);color:var(--ink)}.bt3 button[aria-pressed=true]{background:var(--ink);color:var(--page)}
 .paint .stage{height:320px;margin:0;border-radius:18px;overflow:hidden;background:linear-gradient(#f9b37a,#f07a5e 45%,#b2456a 46%,#6d2f66)}
 .paint .stage>svg{position:absolute;inset:0;width:100%;height:100%}
 
@@ -116,6 +121,7 @@ nav a{text-decoration:none;min-height:44px;display:flex;align-items:center}nav a
 .get{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:24px 48px;margin-top:30px}
 .get .btn{min-height:60px;padding-inline:30px;font-size:20px}.get p{margin-top:12px}
 .get ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 32px;margin:0;padding:0;list-style:none}.get li{border-top:3px solid #fff;padding-top:12px}.get li b{display:block;font-size:19px}
+.upd{margin-top:40px;max-width:44em}.upd h3{font-size:24px}.upd p{margin-top:6px}
 .or{margin-top:52px;font-size:24px}
 .ways{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:36px 48px;margin-top:20px}
 .ways>div{display:flex;flex-direction:column}
@@ -128,6 +134,7 @@ footer{background:var(--deep2);color:#fff;padding-block:34px}
 footer .in{display:flex;flex-wrap:wrap;gap:6px 28px;align-items:center}
 footer b{display:flex;align-items:center;gap:10px;margin-right:auto;font-size:20px}footer img{width:44px}
 footer a{min-height:44px;display:flex;align-items:center}
+@media(min-width:861px){.quad section:nth-child(3){order:1}.quad .wide{order:2}}
 @media(max-width:860px){.quad .wide{grid-template-columns:minmax(0,1fr)}.quad,.paint .in,.perm .in,.ways,.get{grid-template-columns:minmax(0,1fr)}.also dl{grid-template-columns:repeat(2,minmax(0,1fr))}.stage{margin-top:24px;height:270px}#s1{height:316px}.paint .stage{margin-top:0}}
 @media(max-width:560px){.also dl{grid-template-columns:minmax(0,1fr);gap:22px}.get ol{grid-template-columns:minmax(0,1fr)}#top nav{gap:16px}#top nav .x{display:none}.say p{font-size:17px;margin:12px 0 18px}#top{height:max(100svh,740px);max-height:800px}#scene{top:auto;height:56%}}
 @media(prefers-reduced-motion:reduce){#bob{animation:none}html{scroll-behavior:auto}}
@@ -188,12 +195,15 @@ footer a{min-height:44px;display:flex;align-items:center}
 
 <main>
 <div class="quad" id="features">
+<section class="qdeep"><h2>Unread counts on your icons</h2><p>Open apps show how many messages are waiting, as in Apple’s Dock, and a folder adds up the counts of its apps. You can turn them off.</p><div class="stage" id="s6"></div></section>
+<section class="qred"><h2>Right-click for a new tab</h2><p>An open app’s menu starts with what it can make: a tab, a private window, a note. For Chrome, your profiles are there too. You turn this on first.</p><div class="stage" id="s7"></div></section>
 <section class="qdeep"><h2>Tidy apps into folders</h2><p>Drop apps onto a folder and click it to open them. These folders live only in the dock, so nothing on your disk moves.</p><div class="stage" id="s1"></div></section>
 <section class="qred"><h2>See a window before you switch</h2><p>Rest the pointer on an open app to see its windows, then click the one you want. Previews are off until you turn them on.</p>
 <div class="stage" id="s2"><div class="pop wins" role="img" aria-label="Drawing of two window previews above the dock">
 <figure><svg viewBox="0 0 160 100"><path fill="#fff" d="M0 0h160v100H0z"/><path fill="#d9e2ea" d="M0 0h160v13H0z"/><path fill="#8fd8f2" d="M0 13h160v42H0z"/><path fill="#1c9ccc" d="M0 44q20-8 40 0t40 0 40 0 40 0v18H0z"/><path stroke="#b8c4cf" stroke-width="4" d="M12 74h88M12 85h62"/></svg>Harbor guide</figure>
 <figure><svg viewBox="0 0 160 100"><path fill="#fff" d="M0 0h160v100H0z"/><path fill="#d9e2ea" d="M0 0h160v13H0z"/><path fill="#ffd257" d="M12 24h40v28H12z"/><path fill="#f4492f" d="M60 24h40v28H60z"/><path fill="#2f8f6b" d="M108 24h40v28h-40z"/><path stroke="#b8c4cf" stroke-width="4" d="M12 66h136M12 77h110M12 88h124"/></svg>Paint colors</figure></div></div></section>
 <section class="wide"><div><h2>Mark out groups with dividers</h2><p>Drag a divider to move it, and give each one its own color. Apps that are open but not in your dock gather after a line at the end.</p></div><div class="stage" id="s4"></div></section>
+<section class="wide"><div><h2>Your battery, around the dock</h2><p>On a MacBook the dock’s edge is green when charging, full or plugged in, orange on battery, and red below 20% when it isn’t charging.</p><div class="tr bt3" id="bt3"></div></div><div class="stage" id="s8"></div></section>
 </div>
 
 <section class="paint pad"><div class="in"><div><h2>Paint it, or let the wallpaper through</h2><p>Pick one of ten colors or mix your own. Icons stay solid at every transparency, and the text turns light or dark to stay readable.</p>
@@ -206,14 +216,13 @@ footer a{min-height:44px;display:flex;align-items:center}
 <div><dt>Three sizes</dt><dd>Small, medium or large. Icons shrink if the dock would not fit.</dd></div>
 <div><dt>Files and links</dt><dd>Drop in anything you open often, including documents and websites.</dd></div>
 <div><dt>Clock and battery</dt><dd>Add either one to the dock as a tile.</dd></div>
-<div><dt>Battery ring</dt><dd>The dock’s edge is green when charging or full, orange on battery, and red below 20%.</dd></div>
 <div><dt>Quit from the dock</dt><dd>Right-click an open app, and hold Option to force quit.</dd></div>
 <div><dt>Out of the way</dt><dd>Hide the dock automatically until you need it.</dd></div>
 <div><dt>Menu bar icon</dt><dd>Moor’s settings live there, and the ones you use most are also behind the dock’s three dots.</dd></div>
 <div><dt>Settings you can read</dt><dd>Everything is saved in one plain JSON file on your Mac.</dd></div>
 </dl></div></section>
 
-<section class="perm pad"><div class="in"><h2>No special permissions to get started</h2><div><p>Only window previews need any, and only if you turn them on: Screen Recording to see the windows, and Accessibility to open the exact one you click.</p><p>Preview pictures are taken only while a preview is opening or open. They stay in memory and are never saved or sent anywhere.</p></div></div></section>
+<section class="perm pad"><div class="in"><h2>No special permissions to get started</h2><div><p>Only two features need any, and only if you turn them on. Window previews use Screen Recording to see the windows, and Accessibility to open the exact one you click. New tabs and windows from the right-click menu use Accessibility too.</p><p>Moor reads an app’s menus only when you right-click that app.</p><p>Preview pictures are taken only while a preview is opening or open. They stay in memory and are never saved or sent anywhere.</p></div></div></section>
 
 <section id="install" class="pad"><div class="in"><h2>Install Moor</h2>
 <div class="get"><div><a class="btn plain" href="https://github.com/trust-me-bruh/moor/releases/latest/download/Moor.dmg">Download Moor</a><p>Moor is for macOS 27.</p><p id="count" hidden></p></div>
@@ -226,7 +235,8 @@ open "$(brew --prefix moor)/Moor.app"</pre></div></div>
 cd moor
 ./build.sh
 open build/Moor.app</pre></div></div></div>
-<p class="req">If you don’t have the Command Line Tools yet, run <code>xcode-select --install</code> first.</p></div></section>
+<p class="req">If you don’t have the Command Line Tools yet, run <code>xcode-select --install</code> first.</p>
+<div class="upd"><h3>Later, update from the dock</h3><p>Choose Update Moor from the three dots. It downloads the new version, checks that it is signed by the same developer, and restarts Moor. Your docks and settings stay. If you used Homebrew, it shows the command to run instead.</p></div></div></section>
 </main>
 <footer class="pad"><div class="in"><b><img src="icon.svg" alt=""><span>Moor</span></b><a href="https://github.com/trust-me-bruh/moor">GitHub</a><a href="https://github.com/sponsors/trust-me-bruh">Sponsor Moor</a><a href="https://github.com/trust-me-bruh/moor/blob/develop/LICENSE">MIT license</a></div></footer>
 
@@ -237,12 +247,16 @@ const COLORS=[['Black','#1C1C1E'],['Gray','#6E6E73'],['White','#F5F5F7'],['Red',
 const LINES=[['Red','#FF453A'],['Orange','#FF9F0A'],['Yellow','#FFD60A'],['Green','#30D158'],['Blue','#0A84FF'],['Purple','#BF5AF2'],['Pink','#FF6FA5'],['White','#FFFFFF'],['Black','#000000']];
 const SIZES=[['Small',36],['Medium',48],['Large',64]],CLEAR=[['None',0],['25%',.25],['50%',.5],['75%',.75]];
 const NAMES={web:'Browser',note:'Notes',mail:'Mail',chat:'Chat',tune:'Music',cal:'Calendar',term:'Terminal',pic:'Photos',map:'Maps',calc:'Calculator',draw:'Sketches',book:'Books',link:'Website',dir:'Documents'};
+const RING={green:'light-dark(#34c759,#30d158)',orange:'light-dark(#ff9500,#ff9f0a)',red:'light-dark(#ff3b30,#ff453a)'};
+const MAKES={web:['New Tab','New Window','New Private Window'],note:['New Note'],mail:['New Message'],chat:['New Message'],cal:['New Event']};
+const bdg=n=>n?`<b class="bdg">${n}</b>`:'';
 const icon=n=>`<svg aria-hidden="true"><use href="#${n}"/></svg>`;
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 // Same rule as Moor: light text on dark colors.
 const isDark=h=>{const l=i=>{const v=parseInt(h.slice(i,i+2),16)/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4};return .2126*l(1)+.7152*l(3)+.0722*l(5)<.25};
 const clamp=(v,a,b)=>Math.min(Math.max(v,a),Math.max(a,b));
 
+const appMenu=n=>(MAKES[n]||['New Window']).concat('','Quit').map(t=>t?`<button><span class="k"></span>${t}</button>`:'<hr>').join('');
 let pop=null;
 const close=()=>{pop?.el.remove();pop=null};
 function openPop(el,dock,tile,redraw){
@@ -265,10 +279,10 @@ class Dock{
     this.el.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&!this.moving)this.hover(e)});
     this.el.addEventListener('pointerleave',()=>{if(!this.moving)this.grow(0)});
     this.el.addEventListener('pointerdown',e=>this.down(e));
-    this.el.addEventListener('contextmenu',e=>{e.preventDefault();this.menu(this.last)});
+    this.el.addEventListener('contextmenu',e=>{e.preventDefault();const t=this.tiles.find(t=>t.it.on&&t.it.i&&t.el.contains(e.target));t?this.appMenu(t.it,t.el):this.menu(this.last)});
   }
   build(){
-    const list=this.items.concat({k:'more'});
+    const list=this.items.concat({k:'more'}),level=this.level||80;
     this.el.innerHTML='<div class="bg"><i class="fr"></i><i class="co"></i><i class="ed"></i></div>';
     this.bg=this.el.firstChild;
     this.tiles=list.map(it=>{
@@ -276,10 +290,10 @@ class Dock{
       if(it.k==='div'){el.classList.add('div');el.title='Drag to move this divider';el.style.setProperty('--t',(it.c?4:2)+'px');if(it.c)el.style.setProperty('--c',it.c)}
       else if(it.k==='line'){el.classList.add('div');el.style.setProperty('--t','1px');el.style.cursor='inherit'}
       else if(it.k==='clock'){const d=new Date();el.classList.add('ck');el.innerHTML=`<b>${d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</b><span>${d.toLocaleDateString([],{weekday:'short'})} ${d.getDate()}</span>`}
-      else if(it.k==='bat'){el.classList.add('bt');el.innerHTML='<svg viewBox="0 0 48 48" style="filter:none"><g fill="none" stroke-width="4"><circle cx="24" cy="24" r="19" stroke="currentColor" opacity=".18"/><circle cx="24" cy="24" r="19" stroke="#30c552" stroke-linecap="round" pathLength="100" stroke-dasharray="80 100" transform="rotate(-90 24 24)"/></g></svg><b>80</b>'}
+      else if(it.k==='bat'){el.classList.add('bt');el.innerHTML='<svg viewBox="0 0 48 48" style="filter:none"><g fill="none" stroke-width="4"><circle cx="24" cy="24" r="19" stroke="currentColor" opacity=".18"/><circle cx="24" cy="24" r="19" stroke="'+(level>20?'#30c552':'#ff453a')+'" stroke-linecap="round" pathLength="100" stroke-dasharray="'+level+' 100" transform="rotate(-90 24 24)"/></g></svg><b>'+level+'</b>'}
       else if(it.k==='more'){el.classList.add('more');el.setAttribute('aria-label','Dock options');el.title='Dock options';el.innerHTML='<svg viewBox="-9 -9 18 18"><g fill="currentColor" opacity=".8"><circle cy="-6" r="1.700"/><circle r="1.700"/><circle cy="6" r="1.700"/></g></svg>';this.last=el}
-      else if(it.k==='fold'){el.setAttribute('aria-label',it.n+' folder');el.title=it.n;el.innerHTML=`<span class="fold">${it.in.map(icon).join('')}</span>`}
-      else{el.setAttribute('aria-label',NAMES[it.i]);el.title=NAMES[it.i];el.innerHTML=icon(it.i)}
+      else if(it.k==='fold'){el.setAttribute('aria-label',it.n+' folder');el.title=it.n;el.innerHTML=`<span class="fold">${it.in.map(icon).join('')}</span>${bdg(it.b)}`}
+      else{el.setAttribute('aria-label',NAMES[it.i]+(it.b?`, ${it.b} unread`:''));el.title=NAMES[it.i];el.innerHTML=icon(it.i)+bdg(it.b)}
       if(it.on)el.classList.add('on');
       el.onclick=()=>{if(this.moved)return;if(it.k==='more')pop?.tile===el?close():this.menu(el);else if(it.k==='fold')pop?.tile===el?close():this.folder(it,el);else if(it.i&&it.i!=='link'&&it.i!=='dir'){it.on=1;el.classList.add('on')}};
       this.el.append(el);return{it,el};
@@ -324,10 +338,12 @@ class Dock{
     const b=this.bg.style;b[up?'top':'left']=L.at+'px';b[up?'height':'width']=L.total+'px';b[up?'left':'top']='0';b[up?'width':'height']=this.dep+'px';
     b.right=b.bottom='auto';
     const[f,c]=this.bg.children;f.style.opacity=this.color?0:1-this.clear;c.style.background=this.color||'none';c.style.opacity=1-this.clear;
+    if(this.ring)this.bg.lastChild.style.border='2px solid '+RING[this.ring];
     tiles.forEach((t,i)=>{const o=L.out[i],e=t.el.style,k=t.it.k;
       const z=t.g?s*o.k:s,main=t.g?z:o.l;
       const cross=t.g?(start?PAD:this.dep-PAD-(up?0:7)-z):up?PAD:PAD+3.5;
       e.left=(up?cross:L.at+o.p)+'px';e.top=(up?L.at+o.p:cross)+'px';e.width=(up?z:main)+'px';e.height=(up?main:z)+'px';
+      if(t.g)e.fontSize=Math.max(z*.36,12)*.68+'px';
       if(k==='clock'||k==='bat')e.fontSize=s*(k==='bat'?.27:up?.2:.3)+'px';
       if(k==='clock')t.el.lastChild.style.fontSize=s*(up?.17:.2)+'px';
     });
@@ -351,6 +367,8 @@ class Dock{
   }
   folder(it,el){const d=document.createElement('div');d.className='pop fo';d.style.setProperty('--n',Math.ceil(Math.sqrt(it.in.length)));
     d.innerHTML=`<b>${it.n}</b><div>${it.in.map(n=>`<figure>${icon(n)}${NAMES[n]}</figure>`).join('')}</div>`;openPop(d,this,el)}
+  appMenu(it,el){const d=document.createElement('div');d.className='pop menu';d.innerHTML=appMenu(it.i);
+    d.querySelectorAll('button').forEach(b=>b.onclick=()=>{close();if(b.textContent!=='Quit')return;if(it.auto){this.items=this.items.filter(o=>o!==it);this.build()}else{it.on=0;el.classList.remove('on')}});openPop(d,this,el)}
   menu(el,sub=''){
     const d=document.createElement('div');d.className='pop menu';
     const add=(label,fn,o={})=>{const b=document.createElement(o.href?'a':'button');if(o.href)b.href=o.href;if(o.s)b.classList.add('s');
@@ -365,19 +383,19 @@ class Dock{
     add('Add Divider',()=>{const i=this.items.findIndex(o=>o.auto);this.items.splice(i<0?this.items.length:i,0,{k:'div'});close();this.build()});
     add('Magnify Icons',set({mag:!this.mag},''),{tick:this.mag});
     more('Dock Size','size',SIZES,'size');more('Background Color','color',COLORS,'color',1);more('Transparency','clear',CLEAR,'clear');
-    if(this.main){hr();add('Restart Moor',()=>{close();start()});add('Quit Moor',()=>{close();this.off=1;this.draw();$('again').hidden=false})}
+    if(this.main){hr();add('Update Moor…',()=>{close();start()});add('Restart Moor',()=>{close();start()});add('Quit Moor',()=>{close();this.off=1;this.draw();$('again').hidden=false})}
     hr();add('Sponsor Moor…',null,{href:'https://github.com/sponsors/trust-me-bruh'});
     openPop(d,this,el);
   }
 }
 
-const app=(i,on)=>({i,on}),fold=(n,...a)=>({k:'fold',n,in:a,on:1}),div=c=>({k:'div',c}),line={k:'line',auto:1},late=i=>({i,on:1,auto:1});
+const app=(i,on,b)=>({i,on,b}),fold=(n,...a)=>({k:'fold',n,in:a,on:1}),div=c=>({k:'div',c}),line={k:'line',auto:1},late=(i,b)=>({i,on:1,auto:1,b});
 const small=innerWidth<560;
 let hero;
 function start(){
   hero?.el.remove();$('again').hidden=true;
-  hero=new Dock($('top'),small?[app('web',1),app('note'),div('#FF453A'),fold('Making','draw','pic','term','calc'),app('tune'),line,late('chat')]
-    :[app('web',1),app('note'),app('mail',1),div(),{k:'clock'},{k:'bat'},div('#FF453A'),fold('Making','draw','pic','term','calc'),app('dir'),app('link'),app('tune'),line,late('chat'),late('cal')],{main:1,size:small?48:64,at:[.5,.835]});
+  hero=new Dock($('top'),small?[app('web',1),app('note'),div('#FF453A'),fold('Making','draw','pic','term','calc'),app('tune'),line,late('chat',2)]
+    :[app('web',1),app('note'),app('mail',1,3),div(),{k:'clock'},{k:'bat'},div('#FF453A'),fold('Making','draw','pic','term','calc'),app('dir'),app('link'),app('tune'),line,late('chat',2),late('cal')],{main:1,ring:'green',size:small?48:64,at:[.5,.835]});
 }
 start();$('again').onclick=start;
 if(!small&&!still){hero.ptr=hero.tiles[2].r+hero.s*.5;hero.amt=hero.to=1;hero.draw();
@@ -392,7 +410,21 @@ new Dock($('s2'),[app('note'),app('mail'),app('web',1),app('chat',1),app('tune')
 
 new Dock($('s4'),[app('web',1),app('mail'),div('#FF453A'),app('draw'),app('pic'),div('#0A84FF'),app('tune'),line,late('chat')],{at:[.5,.55]});
 
-const s5=new Dock($('s5'),[app('web',1),app('note'),div(),{k:'clock'},{k:'bat'},div(),app('pic',1),app('tune')],{at:[.5,.62],color:'#2B5C9E',onset:()=>sync()});
+const drawn=(stage,cls,html,css)=>{const d=document.createElement('div');d.className='pop shot '+cls;d.style.cssText=css||'';d.innerHTML=html;d.setAttribute('aria-hidden','true');d.inert=true;$(stage).append(d);return d};
+const talk=fold('Talk','mail','chat');talk.b=5;
+const s6=new Dock($('s6'),[app('web',1),app('cal',1,1),talk,app('tune')],{at:[.5,.86],size:64,color:'#F5F5F7'});
+const open6=drawn('s6','fo','<b>Talk</b><div>'+[['mail',3],['chat',2]].map(([n,b])=>`<figure>${icon(n)}${bdg(b)}${NAMES[n]}</figure>`).join('')+'</div>','--n:2;top:22px');
+s6.el.addEventListener('pointerdown',()=>open6.remove());
+const s7=new Dock($('s7'),[app('note',1),app('web',1),app('mail',1),app('tune')],{at:[.5,.86],color:'#1C1C1E'});
+const open7=drawn('s7','menu',appMenu('web').replace('<button>','<button class="hot">'),'top:30px');
+s7.el.addEventListener('pointerdown',()=>open7.remove());
+
+const s8=new Dock($('s8'),[app('web',1),app('note'),div(),{k:'clock'},{k:'bat'},app('tune')],{at:[.5,.5],ring:'green'});
+const STATES=[['Charging','green',80],['On battery','orange',62],['Below 20%','red',14]];
+$('bt3').innerHTML=STATES.map(([n],i)=>`<button aria-pressed="${!i}">${n}</button>`).join('');
+[...$('bt3').children].forEach((b,i,all)=>b.onclick=()=>{close();[,s8.ring,s8.level]=STATES[i];s8.build();all.forEach(o=>o.setAttribute('aria-pressed',o===b))});
+
+const s5=new Dock($('s5'),[app('web',1),app('note'),div(),{k:'clock'},{k:'bat'},div(),app('pic',1),app('tune')],{at:[.5,.62],ring:'green',color:'#2B5C9E',onset:()=>sync()});
 $('sw').innerHTML=COLORS.map(([n,c])=>`<button style="background:${c}" aria-label="${n}" title="${n}"></button>`).join('');
 $('tr').insertAdjacentHTML('beforeend',CLEAR.map(([n])=>`<button>${n}</button>`).join(''));
 const sw=[...$('sw').children],tr=[...$('tr').querySelectorAll('button')];
@@ -409,5 +441,7 @@ fetch('https://api.github.com/repos/trust-me-bruh/moor/releases?per_page=100').t
 }).catch(()=>{});
 }
 </script>
+<!-- Cloudflare Web Analytics counts visits, without cookies. -->
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "15ca618db49e40b882e9790d6d6f3483"}'></script>
 </body>
 </html>
