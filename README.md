@@ -58,7 +58,7 @@ Update Moor tells you when there is a new version, but Homebrew installs it: run
 - Keep several setups, each with its own tiles. Make and switch them with Setups, from the dots or the menu bar icon, or switch with Control-Option-1 to 9.
 - The menu bar icon also has position, dock size, magnification, transparency, background color, auto-hide, notification counts, window previews, links, dividers, and the clock and battery widgets.
 
-Settings are saved in `~/Library/Application Support/Moor/config.json`.
+Settings are saved in `~/Library/Application Support/Moor/config.json`. Only one Moor runs at a time, so opening another copy closes the one that is open.
 
 ## App shortcuts
 
