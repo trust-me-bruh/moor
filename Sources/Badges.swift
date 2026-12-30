@@ -48,17 +48,20 @@ final class BadgeWatcher {
     private let store: DockStore
     private var timer: Timer?
 
-    init(store: DockStore) {
+    /// Tests look more often and use counts of their own.
+    init(store: DockStore, every interval: TimeInterval = 2, reading read: @escaping (pid_t) -> String? = BadgeReader.label) {
         self.store = store
-        store.refreshBadges()
+        store.refreshBadges(reading: read)
         guard BadgeReader.isAvailable else { return }
-        let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.store.refreshBadges() }
+        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.store.refreshBadges(reading: read) }
         }
-        timer.tolerance = 0.5
+        timer.tolerance = interval / 4
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
     }
+
+    deinit { timer?.invalidate() }
 }
 
 /// The red mark on the corner of an icon. It takes no room of its own.

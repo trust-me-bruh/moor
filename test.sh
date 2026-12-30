@@ -17,9 +17,11 @@ run() {
         exit 1
     fi
 }
-run --skip MenuClickTests --skip AppMenuBarTests "$@"
+run --skip MenuClickTests --skip AppMenuBarTests --skip PreviewPopoverTests "$@"
 if [ -n "${GITHUB_ACTIONS-}" ]; then
     run --filter MenuClickTests
+    # Waits for pictures of real windows, which can take too long while other tests keep the Mac busy.
+    run --filter PreviewPopoverTests
     # Opens other apps and waits for them, which upsets the timing of the other tests.
     run --filter AppMenuBarTests
 fi

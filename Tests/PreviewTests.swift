@@ -46,14 +46,13 @@ final class PreviewPopoverTests {
         try #require(store.isRunning(finder))
         // Where Screen Recording is allowed, only an app with an open window has a preview.
         NSWorkspace.shared.open(settings.url)
-        try await Task.sleep(for: .seconds(3))
+        try await waitForPictures(of: finder, in: store)
         let (first, second) = try tiles()
         let previews = PreviewPopover(store: store)
 
         // The first one closes about 400 milliseconds after it opened, and the next one takes 250 to get ready.
         for delay in [100, 150, 200, 250, 300] {
-            previews.pointerEntered(finder, at: first)
-            try await wait("the first preview opens") { previews.isOpen }
+            try await openFirst(previews, finder, at: first)
             try await Task.sleep(for: .milliseconds(delay))
             previews.pointerLeft(first)
             previews.pointerEntered(finder, at: second)
@@ -80,8 +79,33 @@ final class PreviewPopoverTests {
         return (tiles[0], tiles[1])
     }
 
+    /// A Mac that has just started can take seconds to show the window and to take its first picture. A preview that is
+    /// asked for before the window is there never opens.
+    private func waitForPictures(of item: DockItem, in store: DockStore) async throws {
+        guard PreviewAccess.canSeeWindows, #available(macOS 14, *) else { return }
+        let model = PreviewModel(item: item)
+        let end = ContinuousClock.now + .seconds(60)
+        while model.pictures.isEmpty && ContinuousClock.now < end {
+            await model.refresh(processes: store.processes(of: item), scale: 1)
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        try #require(!model.pictures.isEmpty, "Finder shows a window that macOS can take a picture of")
+    }
+
+    /// Only sets the scene, so it may try again. Any app that opens or quits in the meantime stops a preview.
+    private func openFirst(_ previews: PreviewPopover, _ item: DockItem, at tile: NSView) async throws {
+        for _ in 1...3 where !previews.isOpen {
+            previews.pointerEntered(item, at: tile)
+            let end = ContinuousClock.now + .seconds(5)
+            while !previews.isOpen && ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(20)) }
+        }
+        try #require(previews.isOpen, "the first preview opens")
+    }
+
     private func wait(_ what: Comment, until isTrue: () -> Bool) async throws {
-        for _ in 0..<150 where !isTrue() { try await Task.sleep(for: .milliseconds(20)) }
+        // A preview that is stopped never opens, so a long wait hides nothing. A busy Mac can need several seconds.
+        let end = ContinuousClock.now + .seconds(15)
+        while !isTrue() && ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(20)) }
         try #require(isTrue(), what)
     }
 }
