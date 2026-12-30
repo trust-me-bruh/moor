@@ -157,6 +157,8 @@ final class DockStore: ObservableObject {
     @Published private(set) var runningApps: [String] = []
     /// What open apps show on their icons, such as an unread count, by path.
     @Published private(set) var badges: [String: String] = [:]
+    /// Nil on a Mac without one.
+    @Published private(set) var battery: Battery?
 
     private let fileURL: URL
     private var observers: [NSObjectProtocol] = []
@@ -368,6 +370,11 @@ final class DockStore: ObservableObject {
     }
 
     func setBadges(_ badges: [String: String]) { self.badges = badges }
+
+    /// macOS also reports changes that do not show, such as the time left.
+    func setBattery(_ battery: Battery?) {
+        if battery != self.battery { self.battery = battery }
+    }
 
     func toggleBadges() {
         update { $0.badges = !$0.showsBadges }
