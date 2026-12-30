@@ -103,6 +103,24 @@ struct SettingsTests {
         #expect(try String(contentsOf: folder.url.appendingPathComponent(copy), encoding: .utf8) == text)
     }
 
+    /// Such as after copying them from another Mac with the wrong permissions.
+    @Test func keepsSettingsItCannotOpen() throws {
+        let folder = try SettingsFolder(Self.first)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: folder.file.path)
+        folder.store().update { $0.autoHide = true }
+
+        let copy = try #require(try folder.names().first { $0.hasPrefix("config-unreadable-") })
+        let path = folder.url.appendingPathComponent(copy)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path.path)
+        #expect(try String(contentsOf: path, encoding: .utf8) == Self.first)
+    }
+
+    @Test func aNewDockLeavesNoCopy() throws {
+        let folder = try SettingsFolder()
+        folder.store().update { $0.autoHide = true }
+        #expect(try folder.names() == ["config.json"])
+    }
+
     @Test(arguments: [(-3, 0), (99, 1)])
     func startsOnASetupThatExists(saved: Int, expected: Int) throws {
         let text = Self.first.replacingOccurrences(of: "\"activeIndex\" : 1", with: "\"activeIndex\" : \(saved)")
@@ -114,12 +132,30 @@ struct SettingsTests {
         let store = folder.store()
         store.activate(5)
         #expect(store.active.name == "Home")
-        store.deleteActive()
+        store.delete(store.active)
         #expect(store.active.name == "Work")
         // The last setup stays.
-        store.deleteActive()
+        store.delete(store.active)
         #expect(store.config.setups.map(\.name) == ["Work"])
         store.addSetup(named: "New")
         #expect(store.active.name == "New")
+    }
+
+    @Test(arguments: [(0, "Work"), (1, "Home")])
+    func deletingAnotherSetupKeepsTheActiveOne(active: Int, name: String) throws {
+        let store = try SettingsFolder(Self.first).store()
+        store.addSetup(named: "New")
+        store.activate(active)
+        store.delete(store.config.setups[active == 0 ? 1 : 0])
+        #expect(store.active.name == name)
+        #expect(store.config.setups.map(\.name) == [name, "New"])
+    }
+
+    @Test func renamesAndDeletesNothingThatIsGone() throws {
+        let store = try SettingsFolder(Self.first).store()
+        let gone = Setup(name: "Gone", items: [])
+        store.rename(gone, to: "Back")
+        store.delete(gone)
+        #expect(store.config.setups.map(\.name) == ["Work", "Home"])
     }
 }

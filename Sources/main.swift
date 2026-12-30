@@ -44,7 +44,8 @@ enum AppControl {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    private let store = DockStore()
+    /// Read only once other copies have quit, because each one saves the whole file.
+    private lazy var store = DockStore()
     private var dock: DockPanelController?
     private var hotKeys: HotKeys?
     private var badges: BadgeWatcher?
@@ -52,6 +53,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Task {
+            // A copy that does not quit is no reason to show no dock.
+            try? await Installer.quitOthers(olderOnly: true)
+            showDock()
+        }
+    }
+
+    private func showDock() {
         dock = DockPanelController(store: store)
         badges = BadgeWatcher(store: store)
         battery = BatteryWatcher(store: store)
@@ -273,4 +282,5 @@ let delegate = MainActor.assumeIsolated { () -> any NSApplicationDelegate in
 }
 app.delegate = delegate
 app.setActivationPolicy(.accessory)
+app.mainMenu = .editing
 app.run()

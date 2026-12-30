@@ -52,4 +52,13 @@ struct InstallerTests {
         let folder = try SettingsFolder()
         #expect(!Installer.isNeeded(for: try makeApp("Moor.app", saying: "", in: folder)))
     }
+
+    /// Two copies can start together at login. Exactly one has to go, or none would be left.
+    @Test func oneOfTwoCopiesGivesWay() {
+        let now = Date(), copies: [Installer.Copy] = [(now, 20), (now.addingTimeInterval(5), 10), (now, 21), (nil, 30)]
+        #expect(Installer.isOlder(copies[0], than: copies[1]))
+        for (index, a) in copies.enumerated() {
+            for b in copies[(index + 1)...] { #expect(Installer.isOlder(a, than: b) != Installer.isOlder(b, than: a)) }
+        }
+    }
 }
