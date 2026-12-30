@@ -43,3 +43,15 @@ jobs:
       # Without the certificate from setup-signing.sh, the build is signed for the runner only.
       - name: Build the app and its installer
         run: ./make-installer.sh
+      # Two docks would overwrite each other's settings.
+      - name: Check that opening a second copy closes the first
+        run: |
+          ditto build/Moor.app "$RUNNER_TEMP/Moor.app"
+          open build/Moor.app
+          sleep 5
+          first="$(pgrep -x Moor)"
+          open "$RUNNER_TEMP/Moor.app"
+          sleep 10
+          open="$(pgrep -x Moor)"
+          echo "First: $first. Open now: $open"
+          [ "$(wc -l <<< "$open")" -eq 1 ] && [ "$open" != "$first" ]

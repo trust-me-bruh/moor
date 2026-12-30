@@ -202,4 +202,62 @@ final class MenuClickTests {
         #expect(shown == nil)
         #expect(!folders.isOpen)
     }
+
+    // MARK: Questions
+
+    private func button(_ title: String, in view: NSView?) -> NSButton? {
+        if let button = view as? NSButton, button.title == title { return button }
+        return view?.subviews.lazy.compactMap { self.button(title, in: $0) }.first
+    }
+
+    /// Asks a question, does something while it is open, and then clicks one of its buttons.
+    private func answer(_ title: String, after change: @escaping @MainActor (NSWindow) -> Void,
+                        _ ask: @escaping @MainActor () -> Void) async throws {
+        _ = NSApplication.shared
+        _ = Self.startApp
+        NSApp.setActivationPolicy(.accessory)
+        var isDone = false
+        let timer = Timer(timeInterval: 0.5, repeats: true) { timer in
+            MainActor.assumeIsolated {
+                guard let window = NSApp.modalWindow else { return }
+                timer.invalidate()
+                change(window)
+                if let button = self.button(title, in: window.contentView) { button.performClick(nil) } else { NSApp.abortModal() }
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        Self.fromRunLoop {
+            ask()
+            isDone = true
+        }
+        for _ in 0..<100 where !isDone { try await Task.sleep(for: .seconds(0.1)) }
+        try #require(isDone)
+    }
+
+    /// Control-Option-1 to 9 still switch setups while a question is open.
+    @Test func changesTheSetupItAskedAbout() async throws {
+        let store = settings.store([app("A")])
+        store.update { $0.setups.append(Setup(name: "Other", items: [])) }
+        try await answer("Rename", after: { _ in store.activate(1) }) { SetupPrompt.rename(in: store) }
+        #expect(store.config.setups.map(\.name) == ["Test", "Other"])
+        store.activate(0)
+        try await answer("Delete", after: { _ in store.activate(1) }) { SetupPrompt.delete(from: store) }
+        #expect(store.config.setups.map(\.name) == ["Other"])
+    }
+
+    @Test func pastesIntoAQuestion() async throws {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString("https://example.com/page", forType: .string)
+        var text: String?
+        try await answer("Add", after: { window in
+            for key in ["a", "v"] {
+                guard let press = NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: .command, timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber, context: nil, characters: key, charactersIgnoringModifiers: key,
+                    isARepeat: false, keyCode: key == "a" ? 0 : 9) else { continue }
+                NSApp.sendEvent(press)
+            }
+        }) { text = AppControl.ask("Add a link", value: "https://", button: "Add") }
+        #expect(text == "https://example.com/page")
+    }
 }
