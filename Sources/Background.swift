@@ -61,50 +61,40 @@ struct DockColor: Codable, Equatable {
     }
 }
 
-/// A menu of colors, with the default first and any other color last.
-struct ColorMenu: View {
-    let title: String
-    let presets: [(name: String, color: DockColor)]
-    let current: DockColor?
-    let pick: (DockColor?) -> Void
-    let pickCustom: () -> Void
-
-    var body: some View {
-        Menu(title) {
-            choice("Default", isOn: current == nil) { pick(nil) }
-            Divider()
-            ForEach(presets, id: \.name) { preset in
-                Toggle(isOn: Binding(get: { current == preset.color }, set: { _ in pick(preset.color) })) {
-                    Label { Text(preset.name) } icon: { Image(nsImage: preset.color.swatch) }
+extension NSMenu {
+    /// A menu of colors, with the default first and any other color last.
+    func addColors(_ title: String, presets: [(name: String, color: DockColor)], current: DockColor?,
+                   pick: @escaping (DockColor?) -> Void, pickCustom: @escaping () -> Void) {
+        addSubmenu(title) { menu in
+            menu.addButton("Default", isOn: current == nil) { pick(nil) }
+            menu.addLine()
+            for preset in presets {
+                menu.addButton(preset.name, isOn: current == preset.color, image: preset.color.swatch) {
+                    pick(preset.color)
                 }
             }
-            Divider()
-            choice("Custom…", isOn: current.map { !presets.map(\.color).contains($0) } ?? false, action: pickCustom)
+            menu.addLine()
+            menu.addButton("Custom…", isOn: current.map { !presets.map(\.color).contains($0) } ?? false,
+                           action: pickCustom)
         }
     }
 
-    private func choice(_ title: String, isOn: Bool, action: @escaping () -> Void) -> some View {
-        Toggle(title, isOn: Binding(get: { isOn }, set: { _ in action() }))
-    }
-}
-
-/// The dock's size and transparency choices, in its own menu.
-struct LookMenus: View {
-    @ObservedObject var store: DockStore
-
-    var body: some View {
-        Menu("Dock Size") {
-            ForEach(DockConfig.sizes, id: \.name) { size in
-                Toggle(size.name, isOn: Binding(get: { store.config.iconSize == size.iconSize },
-                                                set: { _ in store.update { $0.iconSize = size.iconSize } }))
+    /// The dock's size, color and transparency choices, in its own menu.
+    @MainActor func addLooks(of store: DockStore) {
+        addSubmenu("Dock Size") { menu in
+            for size in DockConfig.sizes {
+                menu.addButton(size.name, isOn: store.config.iconSize == size.iconSize) {
+                    store.update { $0.iconSize = size.iconSize }
+                }
             }
         }
-        ColorMenu(title: "Background Color", presets: DockColor.presets, current: store.config.background,
+        addColors("Background Color", presets: DockColor.presets, current: store.config.background,
                   pick: { store.setBackground($0) }, pickCustom: { CustomColorPicker.shared.pickBackground(of: store) })
-        Menu("Transparency") {
-            ForEach(DockConfig.transparencies, id: \.name) { choice in
-                Toggle(choice.name, isOn: Binding(get: { store.config.transparency ?? 0 == choice.value },
-                                                  set: { _ in store.update { $0.transparency = choice.value } }))
+        addSubmenu("Transparency") { menu in
+            for choice in DockConfig.transparencies {
+                menu.addButton(choice.name, isOn: store.config.transparency ?? 0 == choice.value) {
+                    store.update { $0.transparency = choice.value }
+                }
             }
         }
     }
