@@ -46,6 +46,7 @@ Update Moor tells you when there is a new version, but Homebrew installs it: run
 - Separate tiles with dividers: right-click a tile to add one on either side of it, or choose Add Divider from the dots at the end of the dock. Drag a divider to move it, or right-click it to move it, remove it or give it a color.
 - Open apps that are not pinned appear after a divider. Right-click one to keep it in the dock.
 - Right-click an open app to quit it. On macOS 15 or later, hold Option to force quit.
+- Reopen the app that quit last with Reopen, from the dots or the menu bar icon. It names the app and goes away once the app is open again.
 - Right-click an open app for what its own File menu can make: a new tab, window or private window in Chrome and Safari, a new message in Mail, a new note in Notes. Chrome's profiles are listed too. This needs Accessibility. See [App shortcuts](#app-shortcuts).
 - See unread counts on the icons of open apps, as in Apple's Dock. A folder adds up the counts of its apps. Turn this off with Show Notification Counts from the dots or the menu bar icon.
 - See an open app's windows by resting the pointer on its tile, on the dock or in an open folder, and click one to bring it forward. Turn this on with Show Window Previews from the dots or the menu bar icon. See [Window previews](#window-previews).

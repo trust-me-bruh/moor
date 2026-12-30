@@ -53,6 +53,23 @@ struct AppMenuBarTests {
         #expect(WindowRaiser.windows(of: process).count == before + 1)
     }
 
+    /// From a real quit to a real reopening.
+    @Test func reopensAnAppThatWasQuit() async throws {
+        let process = try await open("com.apple.TextEdit")
+        let path = try #require(NSRunningApplication(processIdentifier: process)?.bundleURL?.path)
+        let item = DockItem(kind: .file, target: path)
+        let store = settings.store([item])
+        #expect(store.reopenable == nil)
+
+        store.quit(item, force: true)
+        for _ in 1...10 where store.reopenable == nil { try await Task.sleep(for: .seconds(1)) }
+        #expect(!store.isRunning(item))
+        try pick("Reopen TextEdit", in: NSMenu { $0.addReopen(of: store) })
+        for _ in 1...10 where !store.isRunning(item) { try await Task.sleep(for: .seconds(1)) }
+        #expect(store.isRunning(item))
+        #expect(store.reopenable == nil)
+    }
+
     /// Running out of time halfway through a menu once crashed Moor.
     @Test func stopsReadingWhenTimeIsUp() async throws {
         let process = try await open("com.apple.TextEdit")

@@ -98,6 +98,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         menu.addItem(.separator())
+        menu.addReopen(of: store)
         let addMenu = submenu("Add to Dock", in: menu)
         add("App, File or Folder…", #selector(addFiles), to: addMenu)
         add("Link…", #selector(addLink), to: addMenu)
