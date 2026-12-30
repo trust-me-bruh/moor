@@ -1,0 +1,27 @@
+name: Desktop experiment
+on:
+  push:
+    branches: [claude/project-thread-odlwka]
+permissions:
+  contents: read
+concurrency:
+  group: spaces-probe
+  cancel-in-progress: true
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, xcode-27]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: ./Experiments/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-${{ matrix.os }}
+          path: ${{ runner.temp }}/shots
