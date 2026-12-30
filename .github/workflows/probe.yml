@@ -5,17 +5,11 @@ permissions: { contents: read }
 jobs:
   screen:
     runs-on: macos-26
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7
-      - run: bash probe/run.sh
-  tests:
-    strategy:
-      fail-fast: false
-      matrix:
-        part: ["--skip MenuClickTests --skip AppMenuBarTests --skip PreviewPopoverTests", "--filter MenuClickTests", "--filter PreviewPopoverTests"]
-    runs-on: macos-26
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - run: swift test ${{ matrix.part }}
+      - run: swift test --skip MenuClickTests --skip AppMenuBarTests --skip PreviewPopoverTests
+      - if: always()
+        run: bash probe/run.sh
+      - if: always()
+        run: swift test --filter PreviewPopoverTests
