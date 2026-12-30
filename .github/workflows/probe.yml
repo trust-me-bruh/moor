@@ -1,0 +1,27 @@
+name: Probe
+on: { push: { branches: [claude/project-thread-0aak44] } }
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          set +e
+          sw_vers
+          for db in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do sudo sqlite3 "$db" "select service,client,auth_value,indirect_object_identifier from access where service like '%AppleEvents%'"; done
+          sdef /System/Applications/Music.app > music.sdef; grep -nE 'command name="(play|next|prev|back|pause)|name="(current track|player state|artwork|raw data|data|current stream title|player position)"|enumerator.*kPS' music.sdef
+          brew install --cask spotify 2>&1 | tail -3
+          f=$(find /Applications/Spotify.app -name '*.sdef'); grep -nE '<command|<property|<enumer' "$f"
+          swiftc probe/main.swift -o /tmp/probe
+          open -a Music; open -a Spotify; sleep 15
+          for i in 1 2 3; do say -o "/tmp/song$i.m4a" --file-format=m4af "this is a rather long song number $i that goes on and on and on, and then goes on further still, until it ends at some point"; done
+          perl -e 'alarm 20; exec @ARGV' /tmp/probe
+          for i in 1 2 3; do perl -e 'alarm 30; exec @ARGV' osascript -e "tell application \"Music\" to add POSIX file \"/tmp/song$i.m4a\""; done
+          perl -e 'alarm 30; exec @ARGV' osascript -e 'tell application "Music" to play playlist 1'; sleep 2
+          perl -e 'alarm 90; exec @ARGV' /tmp/probe next
+          screencapture -x /tmp/s.png; ls -la /tmp/s.png
+          exit 0
+      - uses: actions/upload-artifact@v4
+        with: { name: probe, path: /tmp/s.png }
