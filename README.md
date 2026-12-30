@@ -50,6 +50,7 @@ To get the latest version later, run `brew upgrade moor` and choose Restart Moor
 - Drag the dock by anything but a divider, without holding still first, to put it anywhere, on any display. Position in the menu bar icon puts it back on an edge.
 - Make it vertical or horizontal wherever it sits, from the same Position menu or by clicking the dots at the end of the dock. The dots also restart or quit Moor, and show which version and build is running. Icons shrink if the dock would not fit on the display.
 - Icons grow as the pointer moves over them, as with magnification in Apple's Dock. Turn that off with Magnify Icons, from the dots or the menu bar icon. The clock, battery and dividers keep their size.
+- See the battery at a glance from the ring around the dock: green while charging, full or plugged in, orange when running on battery, and red below 20% when not charging. A Mac without a battery has no ring.
 - Make the dock small, medium or large with Dock Size, from the dots or the menu bar icon.
 - Let the wallpaper show through the dock with Transparency, in the same two menus. It works with any background color, and the icons stay solid.
 - Give the dock a background color with Background Color, from the dots or the menu bar icon. Pick one from the list, or choose Custom for any color and how see-through it is. The dividers and text turn light or dark to stay clear on it.
@@ -112,7 +113,7 @@ Run the unit tests after a change:
 
     ./test.sh
 
-They cover saved settings, clicking and moving tiles, dividers and folders, notification counts, window previews, and the dock's size and position. They show no windows and leave your own dock's settings alone. GitHub runs them on every pull request and also builds the app. The ones that click, drag or open a preview need a window on the screen, so they run only there.
+They cover saved settings, clicking and moving tiles, dividers and folders, notification counts, the battery ring, window previews, and the dock's size and position. They show no windows and leave your own dock's settings alone. GitHub runs them on every pull request and also builds the app. The ones that click, drag or open a preview need a window on the screen, so they run only there.
 
 Changes reach `develop` only through pull requests. Every pull request also has to raise the version in `Info.plist`, or its check fails. Versions have three numbers and follow [semantic versioning](https://semver.org): raise the middle one for a new feature (0.7.0 to 0.8.0), and the last one for a fix or other small change (0.7.0 to 0.7.1). Run `./check-version.sh` to see whether yours does.
 
