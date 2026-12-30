@@ -81,7 +81,9 @@ final class PreviewPopoverTests {
     }
 
     private func wait(_ what: Comment, until isTrue: () -> Bool) async throws {
-        for _ in 0..<150 where !isTrue() { try await Task.sleep(for: .milliseconds(20)) }
+        // A preview that is stopped never opens, so a long wait hides nothing. A busy Mac can need several seconds.
+        let end = ContinuousClock.now + .seconds(15)
+        while !isTrue() && ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(20)) }
         try #require(isTrue(), what)
     }
 }
