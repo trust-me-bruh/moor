@@ -13,15 +13,16 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-26, xcode-27]
+        app: [chrome, textedit]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - run: ./Experiments/run.sh
+      - run: ./Experiments/run.sh ${{ matrix.app }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: shots-${{ matrix.os }}
+          name: shots-${{ matrix.os }}-${{ matrix.app }}
           path: ${{ runner.temp }}/shots

@@ -175,6 +175,7 @@ case "fullscreen":
     let p = pid(args[1])!
     if let w = attr(AXUIElementCreateApplication(p), "AXFocusedWindow") { print("full screen:", AXUIElementSetAttributeValue(w as! AXUIElement, "AXFullScreen" as CFString, kCFBooleanTrue).rawValue) }
     nap(3); layout()
+case "scan": _ = bruteForce(pid(args[1])!, 4_000_000_000); _ = bruteForce(pid("com.apple.finder")!, 4_000_000_000)
 case "jump":    // jump <bundle> <from: finder|self> <rounds> ways...
     let p = pid(args[1])!, app = AXUIElementCreateApplication(p)
     let home = desks().all[0].id
@@ -186,14 +187,15 @@ case "jump":    // jump <bundle> <from: finder|self> <rounds> ways...
                 if args[2] == "finder" { NSRunningApplication(processIdentifier: pid("com.apple.finder")!)?.activate(options: []) }
                 else if let here = wins(p).first(where: { $0.on }) { front(p, here.id); makeKey(p, here.id) }
                 nap(1)
-                let before = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "-", start = name(desks().current)
+                let before = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "-", start = name(desks().current), was = holding(t.id).map(name)
                 jump(way, p, t); nap(2.5)
                 let shown = wins(p).first { $0.id == t.id }?.on == true
-                let top = wins().first { $0.on }?.id == t.id
+                let topWin = wins().first { $0.on }, top = topWin?.id == t.id
                 let isFront = NSWorkspace.shared.frontmostApplication?.processIdentifier == p
                 let focus = attr(app, "AXFocusedWindow").flatMap { axID($0 as! AXUIElement) }
                 total += 1; let good = shown && top && isFront && (focus == t.id || !AXIsProcessTrusted()); if good { ok += 1 }
                 print(good ? "OK  " : "FAIL", way, "#\(round) '\(t.title)' on", holding(t.id).map(name), "| from", start, before, "| now", name(desks().current), "shown=\(shown) top=\(top) appFront=\(isFront) focused=\(focus == t.id)")
+                if !top, let w = topWin { print("    on top instead: \(w.id) '\(w.title)' h=\(w.h) \(NSRunningApplication(processIdentifier: w.pid)?.bundleIdentifier ?? "-")") }
             }
         }
         print("RESULT \(way) from \(args[2]) \(args[1]): \(ok)/\(total)")

@@ -15,7 +15,7 @@ db="/Library/Application Support/com.apple.TCC/TCC.db"
 for s in kTCCServiceAccessibility kTCCServiceScreenCapture; do
     sudo sqlite3 "$db" "insert or replace into access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier_type,indirect_object_identifier,flags) values('$s','test.Allowed',0,2,4,1,0,'UNUSED',0);" || sudo sqlite3 "$db" .schema
 done
-p() { app=$1; shift; : > /tmp/out; perl -e 'alarm shift; exec @ARGV' 400 open -W -n --stdout /tmp/out --stderr /tmp/out "$PWD/$app.app" --args "$@"; cat /tmp/out; }
+p() { local app=$1; shift; : > /tmp/out; perl -e 'alarm shift; exec @ARGV' 400 open -W -n --stdout /tmp/out --stderr /tmp/out "$PWD/$app.app" --args "$@"; cat /tmp/out; }
 shot() { screencapture -x "$RUNNER_TEMP/shots/$1.png"; }
 mkdir -p "$RUNNER_TEMP/shots"
 p Allowed raw
@@ -30,16 +30,19 @@ for n in 1 2 3; do
     echo "$n" > "/tmp/Text$n.txt"; open -a TextEdit "/tmp/Text$n.txt"; sleep 3
     shot "desktop$n"
 done
-c=com.google.Chrome; t=com.apple.TextEdit
+case "$1" in chrome) b=com.google.Chrome ;; *) b=com.apple.TextEdit ;; esac
 p Allowed names
-p Allowed map $c $t
-p Plain map $c $t
-for app in $c $t; do
-    p Allowed jump $app finder 2 activate front front+key token front+key+token menu
-    p Allowed jump $app self 2 activate front front+key token front+key+token menu
-done
-p Plain jump $c finder 2 front front+key
-p Allowed go 1; p Allowed fullscreen $c; shot full
+p Allowed map com.google.Chrome com.apple.TextEdit
+p Plain map com.google.Chrome com.apple.TextEdit
+p Allowed scan $b
+p Allowed jump $b finder 1 activate front+key
+p Allowed jump $b finder 4 token menu
+p Allowed jump $b self 1 activate front+key
+p Allowed jump $b self 4 token menu
+p Allowed go 1; p Allowed fullscreen $b; shot full
 p Allowed names
-p Allowed map $c $t
-p Allowed jump $c finder 2 front+key front+key+token
+p Allowed jump $b finder 2 token menu
+echo "With automatic rearranging off"
+defaults write com.apple.dock mru-spaces -bool false; killall Dock; sleep 4
+p Allowed jump $b finder 1 token
+p Allowed names
