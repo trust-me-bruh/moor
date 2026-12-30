@@ -1,6 +1,6 @@
 # Moor
 
-Moor is a small second dock for macOS, written in Swift. To just use it, see the [web page](https://trust-me-bruh.github.io/moor/) or [Using Moor](GUIDE.md).
+Moor is a small second dock for macOS, written in Swift. See the [list of features](https://trust-me-bruh.github.io/moor/#features) on its web page, or [Using Moor](GUIDE.md) to install it and for the details.
 
 ## Get started
 
