@@ -207,6 +207,9 @@ struct DockView: View {
         if PreviewAccess.isSupported {
             menu.addButton("Show Window Previews", isOn: store.config.showsPreviews) { store.togglePreviews() }
         }
+        if !PreviewAccess.canPickWindows {
+            menu.addButton("Allow App Shortcuts…") { PreviewAccess.requestAccessibility() }
+        }
         menu.addLine()
         menu.addButton("Restart Moor") { AppControl.restart() }
         menu.addButton("Quit Moor") { NSApp.terminate(nil) }
