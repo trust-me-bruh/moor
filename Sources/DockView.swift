@@ -1,4 +1,3 @@
-import IOKit.ps
 import SwiftUI
 
 /// Names SwiftUI's property wrapper type directly. In recent SDKs `@State` is a macro whose plugin
@@ -148,8 +147,9 @@ struct DockView: View {
             let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
             ZStack {
                 DockBackground(shape: shape, color: background, transparency: transparency)
-                shape.strokeBorder(isDropTarget ? highlight : Color.primary.opacity(0.15),
-                                   lineWidth: isDropTarget ? 2 : 1)
+                let ring = store.battery?.ringColor
+                shape.strokeBorder(isDropTarget ? highlight : ring ?? Color.primary.opacity(0.15),
+                                   lineWidth: isDropTarget || ring != nil ? 2 : 1)
             }
             // Magnified icons reach out of the dock rather than making it thicker.
             .frame(width: isVertical ? thickness : nil, height: isVertical ? nil : thickness)
@@ -369,7 +369,7 @@ struct DockView: View {
         case .clock:
             ClockTile(size: size)
         case .battery:
-            BatteryTile(size: size)
+            BatteryTile(size: size, battery: store.battery)
         }
     }
 }
@@ -541,55 +541,5 @@ private struct ClockTile: View {
             .frame(minWidth: size, minHeight: size)
             .contentShape(Rectangle())
         }
-    }
-}
-
-private struct BatteryTile: View {
-    let size: CGFloat
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { _ in
-            let battery = Battery.read()
-            ZStack {
-                Circle().stroke(Color.primary.opacity(0.15), lineWidth: 4)
-                Circle()
-                    .trim(from: 0, to: battery?.level ?? 0)
-                    .stroke((battery?.level ?? 1) <= 0.2 ? Color.red : Color.green,
-                            style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                VStack(spacing: 0) {
-                    if battery?.isCharging == true {
-                        Image(systemName: "bolt.fill").font(.system(size: size * 0.16))
-                    }
-                    Text(battery.map { "\(Int(($0.level * 100).rounded()))" } ?? "AC")
-                        .font(.system(size: size * 0.26, weight: .semibold, design: .rounded))
-                }
-            }
-            .edged()
-            .frame(width: size * 0.8, height: size * 0.8)
-            .frame(width: size, height: size)
-            .contentShape(Rectangle())
-            .help("Battery")
-        }
-    }
-}
-
-private struct Battery {
-    var level: Double
-    var isCharging: Bool
-
-    static func read() -> Battery? {
-        let info = IOPSCopyPowerSourcesInfo().takeRetainedValue()
-        let sources = IOPSCopyPowerSourcesList(info).takeRetainedValue() as [CFTypeRef]
-        for source in sources {
-            guard let details = IOPSGetPowerSourceDescription(info, source)?
-                    .takeUnretainedValue() as? [String: Any],
-                  details[kIOPSTypeKey] as? String == kIOPSInternalBatteryType,
-                  let current = details[kIOPSCurrentCapacityKey] as? Int,
-                  let max = details[kIOPSMaxCapacityKey] as? Int, max > 0 else { continue }
-            return Battery(level: Double(current) / Double(max),
-                           isCharging: details[kIOPSIsChargingKey] as? Bool ?? false)
-        }
-        return nil
     }
 }
