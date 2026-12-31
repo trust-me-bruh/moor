@@ -7,8 +7,8 @@ t 30 say -o /tmp/page/song.m4a --file-format=m4af "$(for i in $(seq 30); do echo
 sips -z 300 300 -s format png Icon/Moor.icns --out /tmp/page/cover.png >/dev/null
 swiftc probe/mouse.swift -o /tmp/mouse & ./build.sh & wait %1 %2; wait_=$?; echo "$SECONDS built"
 sudo xattr -dr com.apple.quarantine "/Applications/Google Chrome.app"
-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --user-data-dir=/tmp/chrome --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required file:///tmp/page/index.html >/tmp/chrome.log 2>&1 &
-sleep 12; shot start
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --user-data-dir=/tmp/chrome --no-first-run --no-default-browser-check --disable-gpu --autoplay-policy=no-user-gesture-required file:///tmp/page/index.html >/tmp/chrome.log 2>&1 &
+for i in $(seq 25); do sleep 2; np0=$(osascript -l JavaScript -e "ObjC.import('AppKit'); \$.NSBundle.bundleWithPath('/System/Library/PrivateFrameworks/MediaRemote.framework').load; String(\$.NSClassFromString('MRNowPlayingRequest').localNowPlayingItem.nowPlayingInfo.allKeys)" 2>/dev/null); [ -n "$np0" ] && [ "$np0" != undefined ] && break; done; echo "$SECONDS playing? $np0"; head -c 1500 /tmp/chrome.log; pgrep -lf "Google Chrome" | cut -c1-90 | head -4; shot start
 python3 - <<'P'
 import re
 s=open('Sources/NowPlaying.swift').read()
@@ -37,7 +37,7 @@ cat > "$HOME/Library/Application Support/Moor/config.json" <<'J'
 {"id":"33333333-3333-3333-3333-333333333333","kind":"file","target":"/System/Library/CoreServices/Finder.app"}]}]}
 J
 sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "select client,auth_value from access where service='kTCCServiceScreenCapture'"
-t 20 open build/Moor.app; sleep 4
+t 20 open build/Moor.app; for i in $(seq 30); do sleep 1; [ -n "$(/tmp/mouse list)" ] && break; done; sleep 2; echo "$SECONDS moor"; pgrep -lf Moor.app
 read x y w h l < <(/tmp/mouse list | tail -1)
 mx=$(echo "$x+34"|bc); my=$(echo "$y+34"|bc); fx=$(echo "$x+90"|bc)
 /tmp/mouse move $mx $my; sleep 2.5; echo "--- chrome"; /tmp/mouse list; shot card

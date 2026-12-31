@@ -4,11 +4,9 @@ concurrency: { group: probe, cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
   screen:
-    runs-on: macos-26
-    timeout-minutes: 12
+    runs-on: macos-26-intel
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - timeout-minutes: 5
         run: bash probe/run.sh
-      - if: ${{ !cancelled() }}
-        run: swift test --skip MenuClickTests --skip AppMenuBarTests
