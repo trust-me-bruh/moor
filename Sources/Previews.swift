@@ -40,11 +40,13 @@ struct AppWindow: Identifiable, Equatable {
     /// In global coordinates measured from the top left, as Accessibility uses too.
     let frame: CGRect
     let isOnScreen: Bool
+    var process: pid_t?
 }
 
 extension AppWindow {
     init(_ window: SCWindow) {
-        self.init(id: window.windowID, title: window.title ?? "", frame: window.frame, isOnScreen: window.isOnScreen)
+        self.init(id: window.windowID, title: window.title ?? "", frame: window.frame, isOnScreen: window.isOnScreen,
+                  process: window.owningApplication?.processID)
     }
 }
 
@@ -265,6 +267,7 @@ final class PreviewPopover {
     private var pointerTimer: Timer?
     private var lastInside = Date()
     private var clickMonitors: [Any] = []
+    private var jumpTask: Task<Void, Never>?
     private var subscriptions: Set<AnyCancellable> = []
     /// Set by the dock.
     weak var folders: FolderPopover?
@@ -450,8 +453,14 @@ final class PreviewPopover {
         guard let item = model?.item else { return }
         let processes = store.processes(of: item)
         close()
-        // Without Accessibility, or for a window in another Space, bring the app forward instead.
-        if !(PreviewAccess.canPickWindows && WindowRaiser.raise(window, of: processes)) { store.open(item) }
+        jumpTask?.cancel()
+        guard PreviewAccess.canPickWindows else { return store.open(item) }
+        if WindowRaiser.raise(window, of: processes) { return }
+        // The app does not list a window in another Space.
+        jumpTask = Task { [store] in
+            if let process = window.process, await DesktopJump.jump(to: window.id, of: process) { return }
+            if !Task.isCancelled { store.open(item) }
+        }
     }
 }
 
@@ -461,15 +470,18 @@ enum WindowRaiser {
         for process in processes {
             let windows = windows(of: process)
             guard let index = match(target, in: windows) else { continue }
-            let window = windows[index].element
-            if value(kAXMinimizedAttribute, of: window) as? Bool == true {
-                AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
-            }
-            AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
-            guard AXUIElementPerformAction(window, kAXRaiseAction as CFString) == .success else { return false }
-            return AXUIElementSetAttributeValue(application(process), kAXFrontmostAttribute as CFString, kCFBooleanTrue) == .success
+            return raise(windows[index].element, of: process)
         }
         return false
+    }
+
+    static func raise(_ window: AXUIElement, of process: pid_t) -> Bool {
+        if value(kAXMinimizedAttribute, of: window) as? Bool == true {
+            AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
+        }
+        AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
+        guard AXUIElementPerformAction(window, kAXRaiseAction as CFString) == .success else { return false }
+        return AXUIElementSetAttributeValue(application(process), kAXFrontmostAttribute as CFString, kCFBooleanTrue) == .success
     }
 
     /// The windows an app says it has open, including minimized ones but not ones in other Spaces.
@@ -478,7 +490,7 @@ enum WindowRaiser {
         return found.map { ($0, value(kAXTitleAttribute, of: $0) as? String ?? "", frame(of: $0)) }
     }
 
-    private static func application(_ process: pid_t) -> AXUIElement {
+    static func application(_ process: pid_t) -> AXUIElement {
         let app = AXUIElementCreateApplication(process)
         // An app that has stopped responding must not freeze the dock.
         AXUIElementSetMessagingTimeout(app, 1)
@@ -496,7 +508,7 @@ enum WindowRaiser {
         return dlsym(everywhere, "_AXUIElementGetWindow").map { unsafeBitCast($0, to: GetWindow.self) }
     }()
 
-    private static func id(of window: AXUIElement) -> CGWindowID? {
+    static func id(of window: AXUIElement) -> CGWindowID? {
         var id: CGWindowID = 0
         guard let getWindow, getWindow(window, &id) == .success, id != 0 else { return nil }
         return id
