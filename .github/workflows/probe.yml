@@ -4,7 +4,7 @@ concurrency: { group: probe, cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
   screen:
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7

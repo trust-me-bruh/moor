@@ -51,6 +51,7 @@ enum PlayerScript {
             $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.3));
         }
         const info = request.localNowPlayingItem.nowPlayingInfo;
+        if (!info || !info.valueForKey) return '{}';
         const get = name => text(info.valueForKey('kMRMediaRemoteNowPlayingInfo' + name));
         return JSON.stringify({ title: get('Title'), artist: get('Artist'), app: app, parent: parent,
                                 isPlaying: Boolean(request.localIsPlaying) });
@@ -59,7 +60,7 @@ enum PlayerScript {
 
     static func run(_ arguments: [String] = []) async -> NowPlaying? {
         await withCheckedContinuation { done in
-            DispatchQueue.global(qos: .userInitiated).async {
+            DispatchQueue(label: "Now playing", qos: .userInitiated).async {
                 done.resume(returning: answer(to: arguments).flatMap(NowPlaying.init))
             }
         }
@@ -76,7 +77,8 @@ enum PlayerScript {
         script.standardInput = FileHandle.nullDevice
         do { try script.run() } catch { return nil }
         let stop = DispatchWorkItem { script.terminate() }
-        DispatchQueue.global().asyncAfter(deadline: .now() + limit, execute: stop)
+        // A queue of its own, because the shared ones can be full of others that wait.
+        DispatchQueue(label: "Now playing limit").asyncAfter(deadline: .now() + limit, execute: stop)
         let answer = output.fileHandleForReading.readDataToEndOfFile()
         script.waitUntilExit()
         stop.cancel()

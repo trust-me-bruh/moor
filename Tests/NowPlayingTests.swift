@@ -46,7 +46,7 @@ struct NowPlayingInterfaceTests {
     @Test func macOSStillHasTheInterface() throws {
         let bundle = try #require(Bundle(path: "/System/Library/PrivateFrameworks/MediaRemote.framework"))
         try #require(bundle.load())
-        let request = try #require(NSClassFromString("MRNowPlayingRequest"))
+        let request: AnyClass = try #require(NSClassFromString("MRNowPlayingRequest"))
         for name in ["localNowPlayingPlayerPath", "localNowPlayingItem", "localIsPlaying"] {
             #expect(class_getClassMethod(request, NSSelectorFromString(name)) != nil, "\(name)")
         }

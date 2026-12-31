@@ -5,11 +5,10 @@ shot() { t 10 screencapture -x /tmp/s.png; sips -Z 1400 -s format jpeg -s format
 mkdir -p /tmp/page; cp probe/page.html /tmp/page/index.html
 t 30 say -o /tmp/page/song.m4a --file-format=m4af "$(for i in $(seq 30); do echo "this is a rather long song that goes on and on, "; done)"
 sips -z 300 300 -s format png Icon/Moor.icns --out /tmp/page/cover.png >/dev/null
-(cd /tmp/page && python3 -m http.server 8123 >/dev/null 2>&1 &)
 swiftc probe/mouse.swift -o /tmp/mouse & ./build.sh & wait %1 %2; wait_=$?; echo "$SECONDS built"
 sudo xattr -dr com.apple.quarantine "/Applications/Google Chrome.app"
-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --user-data-dir=/tmp/chrome --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required http://localhost:8123/ >/dev/null 2>&1 &
-sleep 10
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --user-data-dir=/tmp/chrome --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required file:///tmp/page/index.html >/tmp/chrome.log 2>&1 &
+sleep 12; shot start
 python3 - <<'P'
 import re
 s=open('Sources/NowPlaying.swift').read()
