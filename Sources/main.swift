@@ -64,8 +64,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         dock = DockPanelController(store: store)
         badges = BadgeWatcher(store: store)
         battery = BatteryWatcher(store: store)
-        // Listens from the start, because Music only announces a song when it changes.
-        _ = MusicAnnouncements.shared
         hotKeys = HotKeys { [store] index in store.activate(index) }
 
         let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)

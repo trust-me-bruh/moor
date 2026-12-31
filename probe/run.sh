@@ -1,54 +1,54 @@
 set +e
 exec 2>&1
-PS4='+ $SECONDS: '
 t() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-db="$HOME/Library/Application Support/com.apple.TCC/TCC.db"
-grant() { sudo sqlite3 "$db" "drop table if exists tmpx; create table tmpx as select * from access where service='kTCCServiceAppleEvents' and client='/bin/bash' limit 1; update tmpx set client='$1', client_type=$2, auth_value=2, csreq=NULL, indirect_object_identifier_type=0, indirect_object_identifier='$3', indirect_object_code_identity=NULL; insert or replace into access select * from tmpx; drop table tmpx;"; }
 shot() { t 10 screencapture -x /tmp/s.png; sips -Z 1400 -s format jpeg -s formatOptions 45 /tmp/s.png --out /tmp/s.jpg >/dev/null; echo "SHOT $1 $(base64 -i /tmp/s.jpg | tr -d '\n')"; }
-music() { t 20 osascript -e "tell application \"Music\" to $1"; }
-for c in /bin/bash /opt/hca/hosted-compute-agent /usr/bin/osascript /tmp/probe; do grant $c 1 com.apple.Music; grant $c 1 com.spotify.client; done
-sudo killall tccd
-t 90 brew install --cask spotify 2>&1 | tail -1 &
-t 60 pip3 install --break-system-packages -q mutagen pillow 2>&1 | tail -1
-for i in 1 2 3; do t 20 say -o /tmp/song$i.m4a --file-format=m4af "this is a rather long song number $i that goes on and on and on, and then goes on further still, until it ends at some point, but not yet, because there is more to say about it, and so on and so forth, until the very end of the song"; done
+mkdir -p /tmp/page; cp probe/page.html /tmp/page/index.html
+t 30 say -o /tmp/page/song.m4a --file-format=m4af "$(for i in $(seq 30); do echo "this is a rather long song that goes on and on, "; done)"
+sips -z 300 300 -s format png Icon/Moor.icns --out /tmp/page/cover.png >/dev/null
+(cd /tmp/page && python3 -m http.server 8123 >/dev/null 2>&1 &)
+swiftc probe/mouse.swift -o /tmp/mouse & ./build.sh & wait %1 %2; wait_=$?; echo "$SECONDS built"
+sudo xattr -dr com.apple.quarantine "/Applications/Google Chrome.app"
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --user-data-dir=/tmp/chrome --no-first-run --no-default-browser-check --autoplay-policy=no-user-gesture-required http://localhost:8123/ >/dev/null 2>&1 &
+sleep 10
 python3 - <<'P'
-from mutagen.mp4 import MP4, MP4Cover
-from PIL import Image
-import io
-for i,(n,a,c) in enumerate([("Harbor Lights","The Moorings",(40,110,200)),("Low Tide","The Moorings",(220,120,40)),("A Very Long Song Title That Does Not Fit On One Line","Somebody With A Long Name And Friends",(60,160,90))],1):
-    b=io.BytesIO(); Image.new("RGB",(300,300),c).save(b,"PNG")
-    f=MP4(f"/tmp/song{i}.m4a"); f["\xa9nam"]=n; f["\xa9ART"]=a; f["covr"]=[MP4Cover(b.getvalue(),MP4Cover.FORMAT_PNG)]; f.save()
+import re
+s=open('Sources/NowPlaying.swift').read()
+src=re.search(r'static let source = """\n(.*?)\n    """',s,re.S)[1]
+open('/tmp/np.js','w').write(src)
 P
-swiftc probe/main.swift -o /tmp/probe & swiftc probe/mouse.swift -o /tmp/mouse & ./build.sh & wait; echo "$SECONDS built"
+np() { t 10 osascript -l JavaScript -e "$(cat /tmp/np.js)" "$@"; }
+time np; np
+cat > /tmp/dump.js <<'J'
+function run(){ $.NSBundle.bundleWithPath('/System/Library/PrivateFrameworks/MediaRemote.framework').load;
+const r=$.NSClassFromString('MRNowPlayingRequest'), i=r.localNowPlayingItem, o={};
+o.keys=ObjC.deepUnwrap(i.nowPlayingInfo.allKeys);
+for (const k of ['artwork','artworkData','artworkURL','artworkIdentifier']) try { const v=i.valueForKey(k); o[k]=String(ObjC.unwrap(v)).slice(0,120) } catch(e){ o[k]='ERR '+e }
+try { o.imageLength = i.artwork.imageData.length } catch(e) { o.imageError=String(e) }
+try { o.meta = String(ObjC.unwrap(i.metadata.description)).slice(0,1500) } catch(e) { o.metaError=String(e) }
+return JSON.stringify(o,null,1) }
+J
+echo "--- dump"; t 10 osascript -l JavaScript /tmp/dump.js
+echo "--- wrong app"; np com.example.other 4
+echo "--- next"; np com.google.Chrome 4; echo "--- toggle"; np com.google.Chrome 2; sleep 1; np; echo "--- toggle"; np com.google.Chrome 2; echo "--- previous"; np com.google.Chrome 5
 mkdir -p "$HOME/Library/Application Support/Moor"
 cat > "$HOME/Library/Application Support/Moor/config.json" <<'J'
 {"activeIndex":0,"autoHide":false,"edge":"bottom","iconSize":48,"showRunningApps":false,"magnification":false,
 "setups":[{"id":"11111111-1111-1111-1111-111111111111","name":"T","items":[
-{"id":"22222222-2222-2222-2222-222222222222","kind":"file","target":"/System/Applications/Music.app"},
-{"id":"33333333-3333-3333-3333-333333333333","kind":"file","target":"/Applications/Spotify.app"}]}]}
+{"id":"22222222-2222-2222-2222-222222222222","kind":"file","target":"/Applications/Google Chrome.app"},
+{"id":"33333333-3333-3333-3333-333333333333","kind":"file","target":"/System/Library/CoreServices/Finder.app"}]}]}
 J
-sudo xattr -dr com.apple.quarantine /Applications/Spotify.app; echo "$SECONDS open"; t 20 open -a Music; t 20 open /Applications/Spotify.app; sleep 6; echo "$SECONDS opened"
-t 10 osascript -e 'tell application "Music" to activate'
-shot start
-for i in 1 2 3; do t 20 osascript -e "set f to (POSIX file \"/tmp/song$i.m4a\") as alias" -e 'tell application "Music" to add f'; done
-sleep 2; music "get name of every track of playlist \"Library\""; music "get name of every playlist"
-t 20 osascript -e 'tell application "Music" to play playlist "Library"' || t 20 open -a Music /tmp/song1.m4a
-sleep 2; music "get {player state, name of current track, artist of current track}"
-echo "--- probe"; t 20 /tmp/probe
-echo "$SECONDS moor"; t 20 open build/Moor.app; sleep 4; /tmp/mouse list
+sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "select client,auth_value from access where service='kTCCServiceScreenCapture'"
+t 20 open build/Moor.app; sleep 4
 read x y w h l < <(/tmp/mouse list | tail -1)
-mx=$(echo "$x+34"|bc); my=$(echo "$y+34"|bc); sx=$(echo "$x+90"|bc)
-/tmp/mouse move $mx $my; sleep 2; echo "--- no permission"; /tmp/mouse list; shot ask
-/tmp/mouse move 400 200; sleep 1
-grant io.github.jimmy1977.moor 0 com.apple.Music; grant io.github.jimmy1977.moor 0 com.spotify.client; sudo killall tccd; sleep 1
-/tmp/mouse move $mx $my; sleep 2.5; echo "--- allowed"; /tmp/mouse list; shot card
+mx=$(echo "$x+34"|bc); my=$(echo "$y+34"|bc); fx=$(echo "$x+90"|bc)
+/tmp/mouse move $mx $my; sleep 2.5; echo "--- chrome"; /tmp/mouse list; shot card
 read px py pw ph pl < <(/tmp/mouse list | sort -k4 -n | tail -1)
-nx=$(echo "$px+$pw-26-${INSET:-0}"|bc); cy=$(echo "$py+36"|bc)
-/tmp/mouse click $nx $cy; sleep 1.5; echo "after next:"; music "get {player state, name of current track}"; shot next
-/tmp/mouse click $(echo "$nx-30"|bc) $cy; sleep 1.5; echo "after pause:"; music "get {player state, name of current track}"; shot paused
-/tmp/mouse move $sx $my; sleep 2.5; echo "--- spotify"; /tmp/mouse list; shot spotify
-echo "--- system question"; sudo sqlite3 "$db" "delete from access where client='io.github.jimmy1977.moor'"; sudo killall tccd; sleep 1
-/tmp/mouse move 400 200; sleep 1; /tmp/mouse move $mx $my; sleep 2.5; /tmp/mouse list
-read px py pw ph pl < <(/tmp/mouse list | sort -k4 -n | tail -1)
-/tmp/mouse click $(echo "$px+46"|bc) $(echo "$py+63"|bc); sleep 3; shot question
+nx=$(echo "$px+$pw-39"|bc); cy=$(echo "$py+30"|bc)
+for try in 1; do /tmp/mouse click $nx $cy; sleep 1.5; echo "after next:"; np; shot next
+/tmp/mouse click $(echo "$nx-30"|bc) $cy; sleep 1.5; echo "after pause:"; np; shot paused; done
+/tmp/mouse move $fx $my; sleep 2.5; echo "--- finder"; /tmp/mouse list; shot finder
+sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "create table tmpx as select * from access where service='kTCCServiceScreenCapture' limit 1; update tmpx set client='io.github.jimmy1977.moor', client_type=0, auth_value=2, csreq=NULL; insert or replace into access select * from tmpx; drop table tmpx;"
+sudo killall tccd; pkill -x Moor; sleep 1
+sed -i '' 's/"autoHide"/"windowPreviews":true,"autoHide"/' "$HOME/Library/Application Support/Moor/config.json"
+/tmp/mouse move 400 200; t 20 open build/Moor.app; sleep 4; /tmp/mouse move $mx $my; sleep 5; echo "--- with previews"; /tmp/mouse list; shot both
 exit 0

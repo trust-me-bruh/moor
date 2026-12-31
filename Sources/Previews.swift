@@ -27,7 +27,7 @@ enum PreviewAccess {
         _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
     }
 
-    static func openSettings(_ pane: String) {
+    private static func openSettings(_ pane: String) {
         guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") else { return }
         NSWorkspace.shared.open(url)
     }
@@ -77,8 +77,8 @@ final class PreviewModel: ObservableObject {
     let item: DockItem
     /// Off when only the song is shown.
     let showsWindows: Bool
-    /// Set for an app that plays music.
-    let nowPlaying: NowPlayingModel?
+    /// Set while the app may have a song to show.
+    var nowPlaying: NowPlayingModel?
     @Published private(set) var windows: [AppWindow] = []
     @Published private(set) var hiddenCount = 0
     @Published private(set) var pictures: [CGWindowID: CGImage] = [:]
@@ -91,7 +91,7 @@ final class PreviewModel: ObservableObject {
 
     /// Without Screen Recording, a note about that takes the place of the windows.
     var hasContents: Bool {
-        nowPlaying?.hasCard == true || (showsWindows && (!PreviewAccess.canSeeWindows || !windows.isEmpty))
+        nowPlaying?.song != nil || (showsWindows && (!PreviewAccess.canSeeWindows || !windows.isEmpty))
     }
 
     /// Asks the player and looks at the windows at the same time, so neither has to wait for the other.
@@ -171,21 +171,19 @@ final class PreviewModel: ObservableObject {
     }
 }
 
-/// What a preview shows: the song of an app that plays music, and a picture for each window, or what is needed before
-/// there can be any.
+/// What a preview shows: the song the app plays, if any, and a picture for each window, or what is needed before there
+/// can be any.
 struct PreviewContents: View {
     @ObservedObject var model: PreviewModel
     let isVertical: Bool
     var onPick: (AppWindow) -> Void = { _ in }
     var onAllowRecording: () -> Void = {}
     var onAllowAccessibility: () -> Void = {}
-    var onAllowPlayer: () -> Void = {}
-    var onTurnOffPlayer: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let nowPlaying = model.nowPlaying {
-                NowPlayingCard(model: nowPlaying, onAllow: onAllowPlayer, onTurnOff: onTurnOffPlayer)
+                NowPlayingCard(model: nowPlaying)
             }
             if !model.showsWindows {
                 EmptyView()
@@ -299,12 +297,11 @@ final class PreviewPopover {
     /// Set by the dock.
     weak var folders: FolderPopover?
 
-    /// Tests use players of their own.
-    private let connect: @MainActor (MusicPlayer, pid_t) -> PlayerConnection
+    private let player: PlayerConnection
 
-    init(store: DockStore, connect: @escaping @MainActor (MusicPlayer, pid_t) -> PlayerConnection = PlayerConnection.live) {
+    init(store: DockStore, player: PlayerConnection = .live) {
         self.store = store
-        self.connect = connect
+        self.player = player
         popover.behavior = .applicationDefined
         popover.animates = false
         // The tile may be gone or somewhere else after any change to the dock.
@@ -326,14 +323,10 @@ final class PreviewPopover {
 
     private var showsWindows: Bool { PreviewAccess.isSupported && store.config.showsPreviews }
 
-    private func player(of item: DockItem) -> MusicPlayer? {
-        store.config.showsNowPlaying ? MusicPlayer(item) : nil
-    }
-
     func pointerEntered(_ item: DockItem, at tile: NSView) {
         hovered = tile
         openTask?.cancel()
-        guard showsWindows || player(of: item) != nil, store.isRunning(item), !isBlocked(tile) else { return }
+        guard showsWindows || store.config.showsNowPlaying, store.isRunning(item), !isBlocked(tile) else { return }
         if isOpen && anchor === tile { return }
         // Long enough that crossing the dock, or other tiles on the way to an open preview, opens nothing.
         let delay: Duration = isOpen ? .milliseconds(250) : .milliseconds(450)
@@ -353,16 +346,15 @@ final class PreviewPopover {
 
     private func open(_ item: DockItem, at tile: NSView) async {
         let processes = store.processes(of: item)
-        let process = processes.first
-        let nowPlaying = player(of: item).flatMap { player in
-            process.map { NowPlayingModel(player: player, connection: connect(player, $0)) }
-        }
+        let nowPlaying = store.config.showsNowPlaying ? NowPlayingModel(item: item, connection: player) : nil
         let next = PreviewModel(item: item, showsWindows: showsWindows, nowPlaying: nowPlaying)
         let scale = tile.window?.backingScaleFactor ?? 2
         // With the pictures in hand, the preview opens at its final size instead of growing.
         await next.refreshAll(processes: processes, scale: scale)
         guard !Task.isCancelled else { return }
         guard next.hasContents else { return hide() }
+        // Most apps play nothing, so do not ask again every second for those.
+        if nowPlaying?.song == nil { next.nowPlaying = nil }
         guard let window = tile.window, window.isVisible, hovered === tile else { return }
         hide()
 
@@ -374,12 +366,6 @@ final class PreviewPopover {
         }, onAllowAccessibility: { [weak self] in
             self?.close()
             PreviewAccess.requestAccessibility()
-        }, onAllowPlayer: { [weak self] in
-            self?.close()
-            if let process { Task { await PlayerConnection.requestPermission(process: process) } }
-        }, onTurnOffPlayer: { [weak self] in
-            self?.close()
-            self?.store.update { $0.nowPlaying = false }
         })
         let host = MenuHostingView(rootView: contents)
         let controller = NSViewController()
@@ -391,7 +377,7 @@ final class PreviewPopover {
         show(from: tile, in: window)
         watchPointer()
         watchClicks()
-        if nowPlaying != nil || (next.showsWindows && PreviewAccess.canSeeWindows) {
+        if next.nowPlaying != nil || (next.showsWindows && PreviewAccess.canSeeWindows) {
             keepFresh(next, host: host, scale: scale)
         }
     }

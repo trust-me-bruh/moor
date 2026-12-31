@@ -1,4 +1,4 @@
-# Lets Homebrew build and install Moor. This repository is its own tap; see the README.
+# Lets Homebrew build and install Moor. This repository is its own tap; see README.md and GUIDE.md.
 class Moor < Formula
   desc "Small second dock that sits next to Apple's Dock"
   homepage "https://github.com/trust-me-bruh/moor"

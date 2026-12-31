@@ -8,6 +8,7 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7
-      - if: always()
-        timeout-minutes: 5
+      - timeout-minutes: 5
         run: bash probe/run.sh
+      - if: ${{ !cancelled() }}
+        run: swift test --skip MenuClickTests --skip AppMenuBarTests

@@ -63,35 +63,29 @@ final class PreviewPopoverTests {
         }
     }
 
-    /// The real Music app is open, but a made-up player answers for it, so this needs no permission and plays nothing.
     @Test func theSongShowsWithWindowPreviewsOff() async throws {
         _ = NSApplication.shared
-        let music = DockItem(kind: .file, target: "/System/Applications/Music.app")
-        let store = settings.store([music])
+        let finder = NowPlayingModelTests.finder
+        let store = settings.store([finder])
         try #require(!store.config.showsPreviews)
-        let options = NSWorkspace.OpenConfiguration()
-        options.activates = false
-        let opened = try await NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: music.target ?? ""),
-                                                                  configuration: options)
-        defer { opened.terminate() }
-        try await wait("Moor sees that Music is open") { store.isRunning(music) }
-        let player = FakePlayer(.song(NowPlayingModelTests.song))
-        let previews = PreviewPopover(store: store) { _, _ in player.connection }
+        let song = FakePlayer.answer("Song", from: NowPlayingModelTests.finderID)
+        let player = FakePlayer(song)
+        let previews = PreviewPopover(store: store, player: player.connection)
         let (tile, _) = try tiles()
 
-        try await openFirst(previews, music, at: tile)
+        try await openFirst(previews, finder, at: tile)
         previews.close()
 
-        player.reading = .nothing
-        previews.pointerEntered(music, at: tile)
+        player.playing = nil
+        previews.pointerEntered(finder, at: tile)
         try await Task.sleep(for: .seconds(1))
         #expect(!previews.isOpen)
 
-        player.reading = .song(NowPlayingModelTests.song)
+        player.playing = song
         store.update { $0.nowPlaying = false }
         // The dock closes previews after a change to its settings.
         try await Task.sleep(for: .milliseconds(200))
-        previews.pointerEntered(music, at: tile)
+        previews.pointerEntered(finder, at: tile)
         try await Task.sleep(for: .seconds(1))
         #expect(!previews.isOpen)
     }
