@@ -1,6 +1,18 @@
 # Using Moor
 
-Everything Moor can do, in detail. For a short overview and how to install it, see the [README](README.md).
+How to install Moor and everything it can do.
+
+## Install
+
+1. [Download Moor](https://github.com/trust-me-bruh/moor/releases/latest/download/Moor.dmg), open it and double-click Moor. macOS says it could not verify Moor, because Moor is not registered with Apple. Click Done.
+2. In System Settings, open Privacy & Security, scroll down to Security and click Open Anyway next to the message about Moor.
+3. Click Install.
+
+Or use [Homebrew](https://brew.sh), which builds it on your Mac:
+
+    brew tap trust-me-bruh/moor https://github.com/trust-me-bruh/moor
+    brew install trust-me-bruh/moor/moor
+    open "$(brew --prefix moor)/Moor.app"
 
 ## Features
 
@@ -29,7 +41,7 @@ Settings are saved in `~/Library/Application Support/Moor/config.json`. Only one
 
 To update, choose Update Moor from the dots at the end of the dock or from the menu bar icon. It downloads the latest release, checks that it is signed by the same developer, and restarts Moor. Your settings stay, and so do the [window preview](#window-previews) permissions. Moor looks for updates only when you choose this.
 
-Versions before 0.12.0 do not have Update Moor. To update those, download Moor again and follow the [install steps](README.md#install).
+Versions before 0.12.0 do not have Update Moor. To update those, download Moor again and follow the [install steps](#install).
 
 You can also drag Moor onto Applications yourself. When you update that way, quit Moor from its menu first.
 
