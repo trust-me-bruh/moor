@@ -142,14 +142,23 @@ enum PopoverEdge {
     }
 }
 
-/// Shows one open folder at a time, next to its tile.
+/// Shows one open folder at a time, or the file shelf, next to its tile.
 @MainActor
 final class FolderPopover {
     private let store: DockStore
     private let previews: PreviewPopover
     private let popover = NSPopover()
-    private var folderID: UUID?
+    private enum Content: Equatable {
+        case folder(UUID)
+        case shelf
+    }
+
+    private var content: Content?
+    /// Lives as long as the dock, because a drag can outlast the open shelf it began in.
+    private(set) lazy var dragger = ShelfDragger(store: store) { [weak self] in self?.isOnShelf($0) ?? false }
     private weak var anchor: NSView?
+    /// Whether there were files on the shelf when it was last drawn.
+    private var hadFiles = false
     private var monitors: [Any] = []
     private var subscription: AnyCancellable?
     private var closing: AnyCancellable?
@@ -170,7 +179,7 @@ final class FolderPopover {
             }
     }
 
-    var isOpen: Bool { folderID != nil }
+    var isOpen: Bool { content != nil }
 
     /// The dock's window, while a folder is open.
     var dockWindow: NSWindow? { anchor?.window }
@@ -182,18 +191,41 @@ final class FolderPopover {
     }
 
     func toggle(_ folder: DockItem, from anchor: NSView) {
-        let wasOpen = folderID == folder.id
+        toggle(.folder(folder.id), from: anchor) {
+            MenuHostingView(rootView: FolderContents(
+                store: store, folderID: folder.id, previews: previews, onOpen: { [weak self] in self?.close() }))
+        }
+    }
+
+    func toggleShelf(from anchor: NSView) {
+        toggle(.shelf, from: anchor) {
+            store.followShelf()
+            return MenuHostingView(rootView: ShelfContents(
+                store: store, dragger: dragger, onOpen: { [weak self] in self?.close() }))
+        }
+    }
+
+    /// While the shelf is open, whether a point on the screen is on it or on its tile.
+    private func isOnShelf(_ point: NSPoint) -> Bool {
+        guard content == .shelf else { return false }
+        if popover.contentViewController?.view.window?.frame.contains(point) == true { return true }
+        guard let anchor, let window = anchor.window else { return false }
+        return window.convertToScreen(anchor.convert(anchor.bounds, to: nil)).contains(point)
+    }
+
+    private func toggle(_ next: Content, from anchor: NSView, _ makeHost: () -> NSView) {
+        let wasOpen = content == next
         close()
         previews.close()
         guard !wasOpen, let window = anchor.window else { return }
 
-        let host = MenuHostingView(rootView: FolderContents(
-            store: store, folderID: folder.id, previews: previews, onOpen: { [weak self] in self?.close() }))
+        let host = makeHost()
+        hadFiles = !store.shelf.isEmpty
         let controller = NSViewController()
         controller.view = host
         popover.contentViewController = controller
         popover.contentSize = host.fittingSize
-        folderID = folder.id
+        content = next
         self.anchor = anchor
         popover.show(relativeTo: anchor.bounds, of: anchor,
                      preferredEdge: PopoverEdge.awayFromDock(window, isVertical: store.config.isVertical))
@@ -203,15 +235,20 @@ final class FolderPopover {
     func close() {
         guard isOpen else { return }
         if let window = popover.contentViewController?.view.window { previews.close(in: window) }
-        folderID = nil
+        content = nil
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
         popover.close()
     }
 
     private func refresh() {
-        guard let folderID else { return }
-        guard store.active.folders.contains(where: { $0.id == folderID }) else { return close() }
+        switch content {
+        case nil: return
+        case .folder(let id): guard store.active.folders.contains(where: { $0.id == id }) else { return close() }
+        // Taking the last file off closes it too, unless it was opened empty.
+        case .shelf: guard store.config.showsShelf, !(hadFiles && store.shelf.isEmpty) else { return close() }
+        }
+        hadFiles = !store.shelf.isEmpty
         if let host = popover.contentViewController?.view { popover.contentSize = host.fittingSize }
     }
 

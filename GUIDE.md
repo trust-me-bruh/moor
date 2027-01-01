@@ -18,6 +18,7 @@ Or use [Homebrew](https://brew.sh), which builds it on your Mac:
 
 - Drag apps, files, folders or links onto the dock to add them. Hold a tile until it lifts, then drag it to a new place on the dock. Or right-click a tile to move or remove it.
 - Group apps in folders: right-click an app and choose Move to Folder, or drop apps from Finder onto a folder. Click a folder to open it, and right-click it to rename it or take it apart. These folders exist only in the dock and move nothing on disk.
+- Park files on the shelf, the tray near the end of the dock. Drop files on it, switch to another window, then click the shelf and drag them out, one at a time or all together. The shelf only points at your files: they stay where they are, and whatever you drop them on gets a copy or opens them. A file leaves the shelf once something takes it. Turn the shelf off with Show File Shelf from the dots or the menu bar icon.
 - Separate tiles with dividers: right-click a tile to add one on either side of it, or choose Add Divider from the dots at the end of the dock. Drag a divider to move it, or right-click it to move it, remove it or give it a color.
 - Open apps that are not pinned appear after a divider. Right-click one to keep it in the dock.
 - Right-click an open app to quit it. On macOS 15 or later, hold Option to force quit.
@@ -33,7 +34,7 @@ Or use [Homebrew](https://brew.sh), which builds it on your Mac:
 - Let the wallpaper show through the dock with Transparency, in the same two menus. It works with any background color, and the icons stay solid.
 - Give the dock a background color with Background Color, from the dots or the menu bar icon. Pick one from the list, or choose Custom for any color and how see-through it is. The dividers and text turn light or dark to stay clear on it.
 - Keep several setups, each with its own tiles. Make and switch them with Setups, from the dots or the menu bar icon, or switch with Control-Option-1 to 9.
-- The menu bar icon also has position, dock size, magnification, transparency, background color, auto-hide, notification counts, window previews, links, dividers, and the clock and battery widgets.
+- The menu bar icon also has position, dock size, magnification, transparency, background color, auto-hide, notification counts, the file shelf, window previews, links, dividers, and the clock and battery widgets.
 
 Settings are saved in `~/Library/Application Support/Moor/config.json`. Only one Moor runs at a time, so opening another copy closes the one that is open.
 

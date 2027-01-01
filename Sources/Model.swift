@@ -115,6 +115,10 @@ struct DockConfig: Codable, Equatable {
     var badges: Bool?
     /// On unless turned off.
     var magnification: Bool?
+    /// Whether the file shelf shows. On unless turned off.
+    var fileShelf: Bool?
+    /// The files on it. Optional so settings from earlier versions still load.
+    var shelf: [ShelfFile]?
     /// Frosted when nil.
     var background: DockColor?
     /// How much of the background is taken away, from 0 to 1. Optional so settings from earlier versions still load.
@@ -129,6 +133,7 @@ struct DockConfig: Codable, Equatable {
     var magnifies: Bool { magnification ?? true }
     var showsPreviews: Bool { windowPreviews ?? false }
     var showsBadges: Bool { badges ?? true }
+    var showsShelf: Bool { fileShelf ?? true }
 
     var isVertical: Bool { vertical ?? edge.isVertical }
 

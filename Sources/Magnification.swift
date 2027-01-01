@@ -5,7 +5,7 @@ import SwiftUI
 enum DockTile: Hashable {
     case item(UUID)
     case app(String)
-    case placeholder, openAppsLine, menuButton
+    case placeholder, openAppsLine, shelf, menuButton
 }
 
 /// How the dock looks while icons grow around the pointer.

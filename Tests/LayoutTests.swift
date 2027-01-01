@@ -184,15 +184,16 @@ struct DockViewTests {
         let tiles = host.rootView.restingTiles(length: length)
         let layout = MagnificationLayout(tiles: tiles, spacing: DockView.spacing, padding: DockView.padding,
                                          reach: 1, peak: 1, limits: 0...1)
-        #expect(tiles.count == items.count + 1)
+        // The shelf and the menu button come after them.
+        #expect(tiles.count == items.count + 2)
         #expect(isClose(layout.restLength, length, within: 0.5), "Tiles \(layout.restLength), dock \(length)")
     }
 
     @Test func leavesTheRestOfAHorizontalDockToTheClock() throws {
         let clock = DockItem(kind: .clock)
         let tiles = host(settings.store([app("A"), clock])).rootView.restingTiles(length: 300)
-        // 300 less the padding, two gaps, an icon and the menu button.
-        #expect(try #require(tiles.first { $0.id == .item(clock.id) }).length == 300 - 20 - 16 - 48 - 18)
+        // 300 less the padding, three gaps, an icon, the shelf and the menu button.
+        #expect(try #require(tiles.first { $0.id == .item(clock.id) }).length == 300 - 20 - 24 - 48 - 48 - 18)
     }
 
     @Test(arguments: [false, true]) func shrinksALongDockToFit(isVertical: Bool) {

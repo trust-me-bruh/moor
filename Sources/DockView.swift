@@ -76,6 +76,7 @@ struct DockView: View {
             tiles.append(Tile(id: .openAppsLine, fixed: Self.dividerLength - 1))
             tiles += store.unpinnedApps.map { icon(.app($0)) }
         }
+        if store.config.showsShelf { tiles.append(icon(.shelf)) }
         tiles.append(Tile(id: .menuButton, fixed: Self.menuButtonLength))
 
         // Only the text knows how long it is, so it gets what the other tiles leave.
@@ -136,6 +137,10 @@ struct DockView: View {
                                                 previews: previews, popsOnHover: !store.config.magnifies) { store.open(item) })
                         .nativeMenu { ItemMenu.fill($0, forOpenApp: item, in: store) }
                 }
+            }
+            if store.config.showsShelf {
+                room(for: .shelf, ShelfTile(store: store, size: size(of: .shelf)) { folders.toggleShelf(from: $0) })
+                    .nativeMenu { ShelfMenu.fill($0, in: store) }
             }
             room(for: .menuButton, dockMenuButton)
         }
@@ -204,6 +209,7 @@ struct DockView: View {
             store.update { $0.magnification = !$0.magnifies }
         }
         menu.addButton("Show Notification Counts", isOn: store.config.showsBadges) { store.toggleBadges() }
+        menu.addButton("Show File Shelf", isOn: store.config.showsShelf) { store.toggleShelf() }
         menu.addLooks(of: store)
         if PreviewAccess.isSupported {
             menu.addButton("Show Window Previews", isOn: store.config.showsPreviews) { store.togglePreviews() }
