@@ -9,6 +9,17 @@ extension NSMenu {
     }
 }
 
+extension NSMenu {
+    /// Every widget Moor has. Shown in the dock's own menu and the menu bar icon's.
+    @MainActor func addWidgets(to store: DockStore) {
+        addSubmenu("Add Widget") { menu in
+            menu.addButton("Clock") { store.add([DockItem(kind: .clock)]) }
+            menu.addButton("Battery") { store.add([DockItem(kind: .battery)]) }
+            menu.addButton("Stock…") { StockPrompt.add(to: store) }
+        }
+    }
+}
+
 /// The right-click menus for tiles, on the dock or inside a folder.
 @MainActor
 enum ItemMenu {
@@ -43,6 +54,10 @@ enum ItemMenu {
             store.move(item, by: 1)
         }
         menu.addLine()
+        if item.kind == .stock {
+            menu.addButton("Change Stock Key…") { StockPrompt.changeKey(in: store) }
+            menu.addLine()
+        }
         if item.kind == .divider {
             menu.addColors("Divider Color", presets: DockColor.dividerPresets, current: item.color,
                            pick: { store.setColor($0, of: item) },

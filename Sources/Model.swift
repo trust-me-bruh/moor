@@ -4,14 +4,14 @@ import Combine
 /// One thing in the dock.
 struct DockItem: Codable, Identifiable, Equatable {
     enum Kind: String, Codable {
-        case file, link, folder, clock, battery
+        case file, link, folder, clock, battery, stock
         /// Saved under its first name, so settings from earlier versions still load.
         case divider = "spacer"
     }
 
     var id = UUID()
     var kind: Kind
-    /// File path for `.file` (apps, folders and documents), URL string for `.link`.
+    /// File path for `.file` (apps, folders and documents), URL string for `.link`, ticker symbol for `.stock`.
     var target: String?
     /// The name and contents of a `.folder`, which groups tiles in the dock and is not a folder on disk.
     var title: String?
@@ -27,10 +27,12 @@ struct DockItem: Codable, Identifiable, Equatable {
         case .divider: return "Divider"
         case .clock: return "Clock"
         case .battery: return "Battery"
+        case .stock: return target ?? "Stock"
         }
     }
 
     var isApp: Bool { kind == .file && (target ?? "").hasSuffix(".app") }
+    var stockSymbol: String? { kind == .stock ? target : nil }
     /// Widgets, dividers and other folders stay on the dock itself.
     var canGoInFolder: Bool { kind == .file || kind == .link }
 
@@ -161,6 +163,9 @@ final class DockStore: ObservableObject {
     @Published private(set) var badges: [String: String] = [:]
     /// Nil on a Mac without one.
     @Published private(set) var battery: Battery?
+    /// By ticker symbol.
+    @Published private(set) var stocks: [String: Stock] = [:]
+    let stockKeyChanged = PassthroughSubject<Void, Never>()
 
     private let fileURL: URL
     private var observers: [NSObjectProtocol] = []
@@ -376,6 +381,10 @@ final class DockStore: ObservableObject {
     /// macOS also reports changes that do not show, such as the time left.
     func setBattery(_ battery: Battery?) {
         if battery != self.battery { self.battery = battery }
+    }
+
+    func setStock(_ stock: Stock, for symbol: String) {
+        if stocks[symbol] != stock { stocks[symbol] = stock }
     }
 
     func toggleBadges() {

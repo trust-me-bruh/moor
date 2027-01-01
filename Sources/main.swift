@@ -26,17 +26,26 @@ enum AppControl {
     }
 
     /// Asks for a line of text. Nil means it was cancelled or left empty.
-    @MainActor static func ask(_ title: String, value: String = "", button: String) -> String? {
+    /// A link gets a button of its own, and the question comes back after it.
+    @MainActor static func ask(_ title: String, note: String = "", value: String = "", button: String,
+                               link: (title: String, url: URL)? = nil) -> String? {
         let alert = NSAlert()
         alert.messageText = title
+        alert.informativeText = note
         alert.addButton(withTitle: button)
         alert.addButton(withTitle: "Cancel")
+        if let link { alert.addButton(withTitle: link.title) }
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
         field.stringValue = value
         alert.accessoryView = field
         alert.window.initialFirstResponder = field
         NSApp.activate(ignoringOtherApps: true)
-        guard alert.runModal() == .alertFirstButtonReturn else { return nil }
+        let answer = alert.runModal()
+        if let link, answer == .alertThirdButtonReturn {
+            NSWorkspace.shared.open(link.url)
+            return ask(title, note: note, value: field.stringValue, button: button, link: link)
+        }
+        guard answer == .alertFirstButtonReturn else { return nil }
         let text = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty ? nil : text
     }
@@ -50,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var hotKeys: HotKeys?
     private var badges: BadgeWatcher?
     private var battery: BatteryWatcher?
+    private var stocks: StockWatcher?
     private var statusItem: NSStatusItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -64,6 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         dock = DockPanelController(store: store)
         badges = BadgeWatcher(store: store)
         battery = BatteryWatcher(store: store)
+        stocks = StockWatcher(store: store)
         hotKeys = HotKeys { [store] index in store.activate(index) }
 
         let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -104,9 +115,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add("Link…", #selector(addLink), to: addMenu)
         addMenu.addItem(.separator())
         add("New Folder…", #selector(newFolder), to: addMenu)
-        for (title, kind) in [("Divider", DockItem.Kind.divider), ("Clock", .clock), ("Battery", .battery)] {
-            add(title, #selector(addWidget(_:)), to: addMenu).representedObject = kind.rawValue
-        }
+        add("Divider", #selector(addDivider), to: addMenu)
+        menu.addWidgets(to: store)
 
         let position = submenu("Position", in: menu)
         for edge in DockEdge.allCases {
@@ -220,10 +230,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func newFolder() { FolderPrompt.create(in: store) }
 
-    @objc private func addWidget(_ sender: NSMenuItem) {
-        guard let raw = sender.representedObject as? String, let kind = DockItem.Kind(rawValue: raw) else { return }
-        store.add([DockItem(kind: kind)])
-    }
+    @objc private func addDivider() { store.add([DockItem(kind: .divider)]) }
 
     @objc private func setEdge(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let edge = DockEdge(rawValue: raw) else { return }
