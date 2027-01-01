@@ -62,6 +62,8 @@ Previews need macOS 14 or later and are off until you turn them on. They use two
 - **Screen Recording** lets Moor see the pictures and titles of other apps' windows. Without it there are no previews. Restart Moor after allowing it.
 - **Accessibility** lets a click open the exact window you picked, and lets previews include minimized windows. Without it, a click brings the whole app forward.
 
+Picking a window on another desktop takes you there. macOS has no official way to do this, so if an update ever stops it, a click brings the app forward instead.
+
 Pictures are taken only while a preview is opening or open, about once a second. They stay in memory and are never saved or sent anywhere.
 
 macOS forgets these permissions after a rebuild unless you set up [signing](CONTRIBUTING.md#signing).
