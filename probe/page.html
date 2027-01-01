@@ -1,8 +1,0 @@
-<title>Harbor Lights | YouTube Music</title><body style="font:40px sans-serif"><audio id=a src=song.m4a loop autoplay></audio><p id=p>
-<script>
-const s=["Harbor Lights","Low Tide","A Very Long Song Title That Does Not Fit On One Line"];let i=0;const m=navigator.mediaSession;
-const show=()=>{m.metadata=new MediaMetadata({title:s[i],artist:"The Moorings",album:"Tides",artwork:[{src:"cover.png",sizes:"300x300",type:"image/png"}]});log()};
-const log=()=>{p.textContent=s[i]+" "+(a.paused?"paused":"playing");m.playbackState=a.paused?"paused":"playing"};
-m.setActionHandler("nexttrack",()=>{i=(i+1)%3;a.currentTime=0;show()});m.setActionHandler("previoustrack",()=>{i=(i+2)%3;show()});
-m.setActionHandler("play",()=>a.play());m.setActionHandler("pause",()=>a.pause());a.onplay=a.onpause=log;a.onplaying=show;
-</script>
