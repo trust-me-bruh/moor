@@ -199,6 +199,7 @@ struct DockView: View {
     private func fillDockMenu(_ menu: NSMenu) {
         menu.addSetups(of: store)
         menu.addLine()
+        menu.addReopen(of: store)
         menu.addButton(isVertical ? "Make Horizontal" : "Make Vertical") {
             store.update { $0.vertical = !$0.isVertical }
         }

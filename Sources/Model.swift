@@ -160,6 +160,8 @@ final class DockStore: ObservableObject {
     @Published private(set) var config: DockConfig
     /// Paths of the open apps that have a Dock icon, in launch order.
     @Published private(set) var runningApps: [String] = []
+    /// The path of the app that quit last, until it is open again. Only menus use it, so changing it draws nothing.
+    private(set) var lastQuit: String?
     /// What open apps show on their icons, such as an unread count, by path.
     @Published private(set) var badges: [String: String] = [:]
     /// Nil on a Mac without one.
@@ -422,6 +424,11 @@ final class DockStore: ObservableObject {
         }
     }
 
+    /// The app that quit last, however it was quit. Nil once it is open again or no longer on this Mac.
+    var reopenable: DockItem? {
+        lastQuit.flatMap { FileManager.default.fileExists(atPath: $0) ? DockItem(kind: .file, target: $0) : nil }
+    }
+
     func processes(of item: DockItem) -> Set<pid_t> { Set(running(item).map(\.processIdentifier)) }
 
     private func running(_ item: DockItem) -> [NSRunningApplication] {
@@ -442,11 +449,18 @@ final class DockStore: ObservableObject {
     }
 
     private func refreshRunning() {
-        var seen = Set<String>()
-        let running = NSWorkspace.shared.runningApplications
-            .filter { $0.activationPolicy == .regular }
-            .compactMap { $0.bundleURL.map { Self.resolved($0.path) } }
-            .filter { seen.insert($0).inserted }
+        let all = NSWorkspace.shared.runningApplications
+        func paths(_ apps: [NSRunningApplication]) -> [String] {
+            var seen = Set<String>()
+            return apps.compactMap { $0.bundleURL.map { Self.resolved($0.path) } }.filter { seen.insert($0).inserted }
+        }
+        setRunning(paths(all.filter { $0.activationPolicy == .regular }), all: Set(paths(all)))
+    }
+
+    /// `all` also holds apps without a Dock icon, because an app that only hides its icon has not quit.
+    func setRunning(_ running: [String], all: Set<String>) {
+        if let quit = runningApps.last(where: { !all.contains($0) }) { lastQuit = quit }
+        if let path = lastQuit, all.contains(path) { lastQuit = nil }
         // macOS also reports background helpers, which are not on the dock and should not disturb it.
         if running != runningApps { runningApps = running }
     }

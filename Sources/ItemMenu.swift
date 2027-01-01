@@ -1,5 +1,14 @@
 import AppKit
 
+extension NSMenu {
+    /// Undoes an accidental quit. Shown in the dock's own menu and the menu bar icon's, only while there is an app to reopen.
+    @MainActor func addReopen(of store: DockStore) {
+        guard let app = store.reopenable else { return }
+        addButton("Reopen \(app.name)") { store.open(app) }
+        addLine()
+    }
+}
+
 /// The right-click menus for tiles, on the dock or inside a folder.
 @MainActor
 enum ItemMenu {
