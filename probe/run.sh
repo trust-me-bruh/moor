@@ -27,8 +27,30 @@ try { o.meta = String(ObjC.unwrap(i.metadata.description)).slice(0,1500) } catch
 return JSON.stringify(o,null,1) }
 J
 echo "--- dump"; t 10 osascript -l JavaScript /tmp/dump.js
-echo "--- wrong app"; np com.example.other 4
-echo "--- next"; np com.google.Chrome 4; echo "--- toggle"; np com.google.Chrome 2; sleep 1; np; echo "--- toggle"; np com.google.Chrome 2; echo "--- previous"; np com.google.Chrome 5
+cat > /tmp/send.js <<'J'
+function run(v){ $.NSBundle.bundleWithPath('/System/Library/PrivateFrameworks/MediaRemote.framework').load;
+const r=$.NSClassFromString('MRNowPlayingRequest'), out=[];
+const wait=t=>$.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(t));
+const now=()=>ObjC.unwrap(r.localNowPlayingItem.nowPlayingInfo.valueForKey('kMRMediaRemoteNowPlayingInfoTitle'))+' '+Boolean(r.localIsPlaying);
+out.push(now());
+if (v[0]==='fn') { ObjC.bindFunction('MRMediaRemoteSendCommand',['bool',['int','id']]); out.push('returned '+$.MRMediaRemoteSendCommand(Number(v[1]),$())); }
+else { const c=$.NSClassFromString('MRNowPlayingController').localRouteController; out.push('controller '+c); c.sendCommandOptionsCompletion(Number(v[1]),$({}),$()); }
+for(let i=0;i<6;i++){ wait(0.25); out.push(now()); } return out.join(' | ') }
+J
+echo "--- commands"
+for c in 1 0 4 5 2 2; do echo "fn $c: $(t 10 osascript -l JavaScript /tmp/send.js fn $c 2>&1)"; done
+for c in 1 0 4; do echo "ctl $c: $(t 10 osascript -l JavaScript /tmp/send.js ctl $c 2>&1)"; done
+cat > /tmp/key.swift <<'J'
+import AppKit
+let k = Int(CommandLine.arguments[1])!
+for down in [true, false] {
+  let e = NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: .init(rawValue: down ? 0xa00 : 0xb00), timestamp: 0, windowNumber: 0, context: nil, subtype: 8, data1: (k << 16) | ((down ? 0xa : 0xb) << 8), data2: -1)!
+  e.cgEvent!.post(tap: .cghidEventTap); usleep(50000) }
+J
+swiftc /tmp/key.swift -o /tmp/key; for k in 16 16 17 18; do /tmp/key $k; sleep 1; echo "key $k: $(np)"; done
+mkdir -p /tmp/mra && cd /tmp/mra && curl -sL https://codeload.github.com/ungive/mediaremote-adapter/tar.gz/refs/heads/master | tar xz --strip 1 && (t 60 cmake -B build . && t 90 cmake --build build) >/tmp/cm.log 2>&1; tail -2 /tmp/cm.log
+ad() { t 10 /usr/bin/perl bin/mediaremote-adapter.pl "$PWD/build/MediaRemoteAdapter.framework" "$@"; }
+ad get --no-artwork | cut -c1-300; for c in 1 0 4 2 2; do ad send $c; sleep 1; echo "adapter $c: $(np)"; done; cd - >/dev/null
 mkdir -p "$HOME/Library/Application Support/Moor"
 cat > "$HOME/Library/Application Support/Moor/config.json" <<'J'
 {"activeIndex":0,"autoHide":false,"edge":"bottom","iconSize":48,"showRunningApps":false,"magnification":false,
@@ -38,6 +60,7 @@ cat > "$HOME/Library/Application Support/Moor/config.json" <<'J'
 J
 sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "select client,auth_value from access where service='kTCCServiceScreenCapture'"
 t 20 open build/Moor.app; for i in $(seq 30); do sleep 1; [ -n "$(/tmp/mouse list)" ] && break; done; sleep 2; echo "$SECONDS moor"; pgrep -lf Moor.app
+if [ -z "$(/tmp/mouse list)" ]; then sample Moor 2 -file /tmp/sample.txt >/dev/null 2>&1; sed -n "/Call graph/,/^Total/p" /tmp/sample.txt | head -60 | cut -c1-200; shot nowindow; exit 0; fi
 read x y w h l < <(/tmp/mouse list | tail -1)
 mx=$(echo "$x+34"|bc); my=$(echo "$y+34"|bc); fx=$(echo "$x+90"|bc)
 /tmp/mouse move $mx $my; sleep 2.5; echo "--- chrome"; /tmp/mouse list; shot card
