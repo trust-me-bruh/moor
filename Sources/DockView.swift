@@ -66,7 +66,7 @@ struct DockView: View {
             case .file, .link, .folder: tiles.append(icon(id))
             case .divider: tiles.append(Tile(id: id, fixed: Self.dividerLength))
             // These keep their size, because text and rings that reach out of the dock would be hard to read.
-            case .battery: tiles.append(Tile(id: id, fixed: size))
+            case .battery, .stock: tiles.append(Tile(id: id, fixed: size))
             case .clock:
                 if !isVertical { textTiles.insert(tiles.count) }
                 tiles.append(Tile(id: id, fixed: isVertical ? size : 0))
@@ -200,6 +200,7 @@ struct DockView: View {
         }
         menu.addButton("New Folder…") { FolderPrompt.create(in: store) }
         menu.addButton("Add Divider") { store.add([DockItem(kind: .divider)]) }
+        menu.addWidgets(to: store)
         menu.addButton("Magnify Icons", isOn: store.config.magnifies) {
             store.update { $0.magnification = !$0.magnifies }
         }
@@ -371,6 +372,8 @@ struct DockView: View {
             ClockTile(size: size)
         case .battery:
             BatteryTile(size: size, battery: store.battery)
+        case .stock:
+            StockTile(size: size, symbol: item.name, stock: store.stocks[item.name], isColored: background == nil)
         }
     }
 }

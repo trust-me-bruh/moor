@@ -27,13 +27,14 @@ Or use [Homebrew](https://brew.sh), which builds it on your Mac:
 - See an open app's windows by resting the pointer on its tile, on the dock or in an open folder, and click one to bring it forward. Turn this on with Show Window Previews from the dots or the menu bar icon. See [Window previews](#window-previews).
 - Drag the dock by anything but a divider, without holding still first, to put it anywhere, on any display. Position in the menu bar icon puts it back on an edge.
 - Make it vertical or horizontal wherever it sits, from the same Position menu or by clicking the dots at the end of the dock. The dots also update, restart or quit Moor, and show which version and build is running. Icons shrink if the dock would not fit on the display.
-- Icons grow as the pointer moves over them, as with magnification in Apple's Dock. Turn that off with Magnify Icons, from the dots or the menu bar icon. The clock, battery and dividers keep their size.
+- Icons grow as the pointer moves over them, as with magnification in Apple's Dock. Turn that off with Magnify Icons, from the dots or the menu bar icon. Widgets and dividers keep their size.
 - See the battery at a glance from the ring around the dock: green while charging, full or plugged in, orange when running on battery, and red below 20% when not charging. A Mac without a battery has no ring.
 - Make the dock small, medium or large with Dock Size, from the dots or the menu bar icon.
 - Let the wallpaper show through the dock with Transparency, in the same two menus. It works with any background color, and the icons stay solid.
 - Give the dock a background color with Background Color, from the dots or the menu bar icon. Pick one from the list, or choose Custom for any color and how see-through it is. The dividers and text turn light or dark to stay clear on it.
 - Keep several setups, each with its own tiles. Make and switch them with Setups, from the dots or the menu bar icon, or switch with Control-Option-1 to 9.
-- The menu bar icon also has position, dock size, magnification, transparency, background color, auto-hide, notification counts, window previews, links, dividers, and the clock and battery widgets.
+- Add the clock, battery or a stock to the dock with Add Widget, from the dots or the menu bar icon. Right-click a widget to move or remove it. A stock shows its price and its change since the last close. See [Stock prices](#stock-prices).
+- The menu bar icon also has position, dock size, magnification, transparency, background color, auto-hide, notification counts, window previews, links, dividers and widgets.
 
 Settings are saved in `~/Library/Application Support/Moor/config.json`. Only one Moor runs at a time, so opening another copy closes the one that is open.
 
@@ -65,6 +66,14 @@ Previews need macOS 14 or later and are off until you turn them on. They use two
 Pictures are taken only while a preview is opening or open, about once a second. They stay in memory and are never saved or sent anywhere.
 
 macOS forgets these permissions after a rebuild unless you set up [signing](CONTRIBUTING.md#signing).
+
+## Stock prices
+
+Prices come from [Finnhub](https://finnhub.io), which wants everyone to use a key of their own. The first time you choose Stock from Add Widget, Moor asks for it. Get a Free Key opens Finnhub's sign-up page. Its free plan covers US stocks and allows 60 requests a minute. It is [for personal use only](https://finnhub.io/terms-of-service), not for a business.
+
+Then type a ticker symbol, such as AAPL. Each stock gets a tile of its own, and resting the pointer on it says when the price is from. Moor asks for new prices every two minutes, only while a stock is on the dock. Finnhub gets your key and the symbols, and nothing else from Moor.
+
+The key is kept in your keychain, not with Moor's other settings. To replace it, right-click a stock and choose Change Stock Key. After an update, macOS can ask whether Moor may use the key. Choose Always Allow.
 
 ## Permissions that stop working
 
