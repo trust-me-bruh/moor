@@ -63,6 +63,33 @@ final class PreviewPopoverTests {
         }
     }
 
+    @Test func theSongShowsWithWindowPreviewsOff() async throws {
+        _ = NSApplication.shared
+        let finder = NowPlayingModelTests.finder
+        let store = settings.store([finder])
+        try #require(!store.config.showsPreviews)
+        let song = FakePlayer.answer("Song", from: NowPlayingModelTests.finderID)
+        let player = FakePlayer(song)
+        let previews = PreviewPopover(store: store, player: player.connection)
+        let (tile, _) = try tiles()
+
+        try await openFirst(previews, finder, at: tile)
+        previews.close()
+
+        player.playing = nil
+        previews.pointerEntered(finder, at: tile)
+        try await Task.sleep(for: .seconds(1))
+        #expect(!previews.isOpen)
+
+        player.playing = song
+        store.update { $0.nowPlaying = false }
+        // The dock closes previews after a change to its settings.
+        try await Task.sleep(for: .milliseconds(200))
+        previews.pointerEntered(finder, at: tile)
+        try await Task.sleep(for: .seconds(1))
+        #expect(!previews.isOpen)
+    }
+
     /// Two tiles in a window away from the real pointer, so that it counts as having left them.
     private func tiles() throws -> (NSView, NSView) {
         let screen = try #require(NSScreen.main).visibleFrame

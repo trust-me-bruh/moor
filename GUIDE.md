@@ -25,6 +25,7 @@ Or use [Homebrew](https://brew.sh), which builds it on your Mac:
 - Right-click an open app for what its own File menu can make: a new tab, window or private window in Chrome and Safari, a new message in Mail, a new note in Notes. Chrome's profiles are listed too. This needs Accessibility. See [App shortcuts](#app-shortcuts).
 - See unread counts on the icons of open apps, as in Apple's Dock. A folder adds up the counts of its apps. Turn this off with Show Notification Counts from the dots or the menu bar icon.
 - See an open app's windows by resting the pointer on its tile, on the dock or in an open folder, and click one to bring it forward. Turn this on with Show Window Previews from the dots or the menu bar icon. See [Window previews](#window-previews).
+- See what an app is playing by resting the pointer on its tile, with buttons for the previous song, play or pause, and the next song. It works for web pages such as YouTube Music on the icon of their browser, with or without window previews. Turn it off with Show Now Playing from the dots or the menu bar icon. See [Now playing](#now-playing).
 - Drag the dock by anything but a divider, without holding still first, to put it anywhere, on any display. Position in the menu bar icon puts it back on an edge.
 - Make it vertical or horizontal wherever it sits, from the same Position menu or by clicking the dots at the end of the dock. The dots also update, restart or quit Moor, and show which version and build is running. Icons shrink if the dock would not fit on the display.
 - Icons grow as the pointer moves over them, as with magnification in Apple's Dock. Turn that off with Magnify Icons, from the dots or the menu bar icon. The clock, battery and dividers keep their size.
@@ -33,7 +34,7 @@ Or use [Homebrew](https://brew.sh), which builds it on your Mac:
 - Let the wallpaper show through the dock with Transparency, in the same two menus. It works with any background color, and the icons stay solid.
 - Give the dock a background color with Background Color, from the dots or the menu bar icon. Pick one from the list, or choose Custom for any color and how see-through it is. The dividers and text turn light or dark to stay clear on it.
 - Keep several setups, each with its own tiles. Make and switch them with Setups, from the dots or the menu bar icon, or switch with Control-Option-1 to 9.
-- The menu bar icon also has position, dock size, magnification, transparency, background color, auto-hide, notification counts, window previews, links, dividers, and the clock and battery widgets.
+- The menu bar icon also has position, dock size, magnification, transparency, background color, auto-hide, notification counts, window previews, now playing, links, dividers, and the clock and battery widgets.
 
 Settings are saved in `~/Library/Application Support/Moor/config.json`. Only one Moor runs at a time, so opening another copy closes the one that is open.
 
@@ -65,6 +66,14 @@ Previews need macOS 14 or later and are off until you turn them on. They use two
 Pictures are taken only while a preview is opening or open, about once a second. They stay in memory and are never saved or sent anywhere.
 
 macOS forgets these permissions after a rebuild unless you set up [signing](CONTRIBUTING.md#signing).
+
+## Now playing
+
+Moor shows the song that Control Center has under Now Playing, on the icon of the app it plays in. That is the app that played last, so only one app at a time has a song. This needs no permission.
+
+Moor asks macOS only while you rest the pointer on an open app, and then about once a second while the song is shown. Nothing is saved or sent anywhere.
+
+macOS has no public way to ask for this, so a later macOS may stop it. Moor then shows no song, and everything else keeps working.
 
 ## Permissions that stop working
 

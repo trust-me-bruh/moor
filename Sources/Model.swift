@@ -114,6 +114,8 @@ struct DockConfig: Codable, Equatable {
     /// On unless turned off.
     var badges: Bool?
     /// On unless turned off.
+    var nowPlaying: Bool?
+    /// On unless turned off.
     var magnification: Bool?
     /// Frosted when nil.
     var background: DockColor?
@@ -129,6 +131,7 @@ struct DockConfig: Codable, Equatable {
     var magnifies: Bool { magnification ?? true }
     var showsPreviews: Bool { windowPreviews ?? false }
     var showsBadges: Bool { badges ?? true }
+    var showsNowPlaying: Bool { nowPlaying ?? true }
 
     var isVertical: Bool { vertical ?? edge.isVertical }
 
