@@ -218,9 +218,13 @@ final class MenuClickTests {
         NSApp.setActivationPolicy(.accessory)
         NSApp.mainMenu = .editing
         var isDone = false
+        var waits = 0
         let timer = Timer(timeInterval: 0.5, repeats: true) { timer in
             MainActor.assumeIsolated {
                 guard let window = NSApp.modalWindow else { return }
+                // Keys reach only the key window, and a busy Mac can take a moment to make it that.
+                waits += 1
+                guard window.isKeyWindow || waits > 10 else { return }
                 timer.invalidate()
                 change(window)
                 if let button = self.button(title, in: window.contentView) { button.performClick(nil) } else { NSApp.abortModal() }
