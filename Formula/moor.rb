@@ -21,10 +21,11 @@ class Moor < Formula
 
       After an upgrade, choose Restart Moor from its menu to use the new version.
 
-      If you use window previews, macOS forgets their permissions on every upgrade.
+      If you use window previews or today's events, macOS forgets their permissions on every upgrade.
       Clear the old ones, then allow Moor again when it asks:
         tccutil reset ScreenCapture io.github.jimmy1977.moor
         tccutil reset Accessibility io.github.jimmy1977.moor
+        tccutil reset Calendar io.github.jimmy1977.moor
     EOS
   end
 

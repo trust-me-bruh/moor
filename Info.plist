@@ -7,9 +7,11 @@
     <key>CFBundleExecutable</key><string>Moor</string>
     <key>CFBundleIconFile</key><string>Moor</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.13.0</string>
+    <key>CFBundleShortVersionString</key><string>0.17.0</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
+    <key>NSCalendarsFullAccessUsageDescription</key><string>Moor shows today's events when you point at the clock or battery in the dock. It changes nothing in your calendars.</string>
+    <key>NSCalendarsUsageDescription</key><string>Moor shows today's events when you point at the clock or battery in the dock. It changes nothing in your calendars.</string>
 </dict>
 </plist>

@@ -63,6 +63,33 @@ final class PreviewPopoverTests {
         }
     }
 
+    /// The battery opens the same list as the clock, without window previews. Other tiles and a dock with this off do not.
+    @Test func todaysEventsOpenFromTheWidgets() async throws {
+        _ = NSApplication.shared
+        let clock = DockItem(kind: .clock), battery = DockItem(kind: .battery)
+        let store = settings.store([clock, battery, app("A")])
+        store.update { $0.agenda = true }
+        let previews = PreviewPopover(store: store) { Agenda([]) }
+        let (first, second) = try tiles()
+
+        for widget in [clock, battery] {
+            try await openFirst(previews, widget, at: first)
+            #expect(previews.anchor === first)
+            previews.close()
+            #expect(!previews.isOpen)
+        }
+        previews.pointerEntered(app("A"), at: second)
+        try await Task.sleep(for: .seconds(1))
+        #expect(!previews.isOpen)
+
+        store.update { $0.agenda = false }
+        // The dock closes previews after a change to its settings.
+        try await Task.sleep(for: .milliseconds(200))
+        previews.pointerEntered(clock, at: first)
+        try await Task.sleep(for: .seconds(1))
+        #expect(!previews.isOpen)
+    }
+
     /// Two tiles in a window away from the real pointer, so that it counts as having left them.
     private func tiles() throws -> (NSView, NSView) {
         let screen = try #require(NSScreen.main).visibleFrame

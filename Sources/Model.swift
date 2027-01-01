@@ -31,6 +31,8 @@ struct DockItem: Codable, Identifiable, Equatable {
     }
 
     var isApp: Bool { kind == .file && (target ?? "").hasSuffix(".app") }
+    /// The clock, which also has the date, and the battery next to it.
+    var isWidget: Bool { kind == .clock || kind == .battery }
     /// Widgets, dividers and other folders stay on the dock itself.
     var canGoInFolder: Bool { kind == .file || kind == .link }
 
@@ -111,6 +113,8 @@ struct DockConfig: Codable, Equatable {
     var showRunningApps = true
     /// Off until chosen, because it needs a permission. Optional so settings from earlier versions still load.
     var windowPreviews: Bool?
+    /// Today's events on hover. Off until chosen, because it needs a permission too.
+    var agenda: Bool?
     /// On unless turned off.
     var badges: Bool?
     /// On unless turned off.
@@ -128,6 +132,7 @@ struct DockConfig: Codable, Equatable {
 
     var magnifies: Bool { magnification ?? true }
     var showsPreviews: Bool { windowPreviews ?? false }
+    var showsAgenda: Bool { agenda ?? false }
     var showsBadges: Bool { badges ?? true }
 
     var isVertical: Bool { vertical ?? edge.isVertical }
@@ -437,6 +442,12 @@ final class DockStore: ObservableObject {
     func togglePreviews() {
         update { $0.windowPreviews = !$0.showsPreviews }
         if config.showsPreviews && !PreviewAccess.canSeeWindows { PreviewAccess.requestScreenRecording() }
+    }
+
+    /// Asks for its permission in the same way.
+    func toggleAgenda() {
+        update { $0.agenda = !$0.showsAgenda }
+        if config.showsAgenda && !CalendarAccess.canRead { CalendarAccess.request() }
     }
 
     private static func resolved(_ path: String) -> String {

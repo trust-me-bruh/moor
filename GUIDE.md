@@ -25,6 +25,7 @@ Or use [Homebrew](https://brew.sh), which builds it on your Mac:
 - Right-click an open app for what its own File menu can make: a new tab, window or private window in Chrome and Safari, a new message in Mail, a new note in Notes. Chrome's profiles are listed too. This needs Accessibility. See [App shortcuts](#app-shortcuts).
 - See unread counts on the icons of open apps, as in Apple's Dock. A folder adds up the counts of its apps. Turn this off with Show Notification Counts from the dots or the menu bar icon.
 - See an open app's windows by resting the pointer on its tile, on the dock or in an open folder, and click one to bring it forward. Turn this on with Show Window Previews from the dots or the menu bar icon. See [Window previews](#window-previews).
+- See today's events by resting the pointer on the clock or battery widget, from every calendar on your Mac, including Google and Microsoft 365. Turn this on with Show Today's Events from the dots or the menu bar icon. See [Today's events](#todays-events).
 - Drag the dock by anything but a divider, without holding still first, to put it anywhere, on any display. Position in the menu bar icon puts it back on an edge.
 - Make it vertical or horizontal wherever it sits, from the same Position menu or by clicking the dots at the end of the dock. The dots also update, restart or quit Moor, and show which version and build is running. Icons shrink if the dock would not fit on the display.
 - Icons grow as the pointer moves over them, as with magnification in Apple's Dock. Turn that off with Magnify Icons, from the dots or the menu bar icon. The clock, battery and dividers keep their size.
@@ -33,7 +34,7 @@ Or use [Homebrew](https://brew.sh), which builds it on your Mac:
 - Let the wallpaper show through the dock with Transparency, in the same two menus. It works with any background color, and the icons stay solid.
 - Give the dock a background color with Background Color, from the dots or the menu bar icon. Pick one from the list, or choose Custom for any color and how see-through it is. The dividers and text turn light or dark to stay clear on it.
 - Keep several setups, each with its own tiles. Make and switch them with Setups, from the dots or the menu bar icon, or switch with Control-Option-1 to 9.
-- The menu bar icon also has position, dock size, magnification, transparency, background color, auto-hide, notification counts, window previews, links, dividers, and the clock and battery widgets.
+- The menu bar icon also has position, dock size, magnification, transparency, background color, auto-hide, notification counts, window previews, today's events, links, dividers, and the clock and battery widgets.
 
 Settings are saved in `~/Library/Application Support/Moor/config.json`. Only one Moor runs at a time, so opening another copy closes the one that is open.
 
@@ -66,9 +67,18 @@ Pictures are taken only while a preview is opening or open, about once a second.
 
 macOS forgets these permissions after a rebuild unless you set up [signing](CONTRIBUTING.md#signing).
 
+## Today's events
+
+Moor shows the calendars that macOS syncs, so it needs no sign-in of its own. To add Google or Microsoft 365, where Teams meetings are, open System Settings, choose Internet Accounts, add the account and leave Calendars on. Microsoft 365 is called Microsoft Exchange there. Calendars that show up in Apple's Calendar app show up in Moor.
+
+This is off until you turn it on. macOS then asks to give Moor full access to your calendars, because it has no permission for only reading them. Moor changes nothing in them. It reads today's events only when the list opens, and they are never saved or sent anywhere. Canceled events and ones you declined are left out.
+
+A work or school account may need your organization's help. Microsoft has begun turning off the connection that Apple's calendar sync uses, and an administrator has to [allow Apple Internet Accounts](https://support.apple.com/en-gb/149092) to keep it working. Microsoft ends it for everyone on April 1, 2027, and Apple says a later update to macOS 27 will replace it.
+
 ## Permissions that stop working
 
 If permissions are on in System Settings but do not work, macOS is still holding them for an earlier build. Clear them, then allow Moor again:
 
     tccutil reset ScreenCapture io.github.jimmy1977.moor
     tccutil reset Accessibility io.github.jimmy1977.moor
+    tccutil reset Calendar io.github.jimmy1977.moor

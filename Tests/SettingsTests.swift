@@ -50,6 +50,7 @@ struct SettingsTests {
         // Settings that did not exist yet get their defaults.
         #expect(store.config.magnifies)
         #expect(!store.config.showsPreviews)
+        #expect(!store.config.showsAgenda)
         #expect(store.config.showsBadges)
         #expect(store.config.background == nil)
         #expect(store.config.transparency == nil)
@@ -78,6 +79,7 @@ struct SettingsTests {
             $0.transparency = 0.5
             $0.magnification = false
             $0.windowPreviews = true
+            $0.agenda = true
             $0.badges = false
         }
 

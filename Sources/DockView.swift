@@ -208,6 +208,7 @@ struct DockView: View {
         if PreviewAccess.isSupported {
             menu.addButton("Show Window Previews", isOn: store.config.showsPreviews) { store.togglePreviews() }
         }
+        menu.addButton("Show Today's Events", isOn: store.config.showsAgenda) { store.toggleAgenda() }
         if !PreviewAccess.canPickWindows {
             menu.addButton("Allow App Shortcuts…") { PreviewAccess.requestAccessibility() }
         }
@@ -368,9 +369,9 @@ struct DockView: View {
                 .accessibilityElement()
                 .accessibilityLabel("Divider")
         case .clock:
-            ClockTile(size: size)
+            ClockTile(size: size).modifier(AgendaOnHover(item: item, previews: previews))
         case .battery:
-            BatteryTile(size: size, battery: store.battery)
+            BatteryTile(size: size, battery: store.battery).modifier(AgendaOnHover(item: item, previews: previews))
         }
     }
 }

@@ -27,7 +27,7 @@ enum PreviewAccess {
         _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
     }
 
-    private static func openSettings(_ pane: String) {
+    static func openSettings(_ pane: String) {
         guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") else { return }
         NSWorkspace.shared.open(url)
     }
@@ -251,7 +251,7 @@ private struct WindowTile: View {
     }
 }
 
-/// Shows the windows of one open app at a time, next to the tile the pointer rests on.
+/// Shows the windows of one open app at a time, or today's events, next to the tile the pointer rests on.
 @MainActor
 final class PreviewPopover {
     private let store: DockStore
@@ -269,8 +269,12 @@ final class PreviewPopover {
     /// Set by the dock.
     weak var folders: FolderPopover?
 
-    init(store: DockStore) {
+    private let readAgenda: () async -> Agenda?
+
+    /// Tests pass events of their own, so they never read the real calendars.
+    init(store: DockStore, readAgenda: @escaping () async -> Agenda? = Agenda.read) {
         self.store = store
+        self.readAgenda = readAgenda
         popover.behavior = .applicationDefined
         popover.animates = false
         // The tile may be gone or somewhere else after any change to the dock.
@@ -280,7 +284,7 @@ final class PreviewPopover {
             .sink { [weak self] _ in self?.close() }.store(in: &subscriptions)
     }
 
-    var isOpen: Bool { model != nil }
+    var isOpen: Bool { popover.contentViewController != nil }
 
     // MARK: Opening
 
@@ -293,9 +297,9 @@ final class PreviewPopover {
     func pointerEntered(_ item: DockItem, at tile: NSView) {
         hovered = tile
         openTask?.cancel()
-        guard PreviewAccess.isSupported, store.config.showsPreviews, store.isRunning(item), !isBlocked(tile) else {
-            return
-        }
+        let showsAgenda = store.config.showsAgenda && item.isWidget
+        let showsWindows = PreviewAccess.isSupported && store.config.showsPreviews && store.isRunning(item)
+        guard showsAgenda || showsWindows, !isBlocked(tile) else { return }
         if isOpen && anchor === tile { return }
         // Long enough that crossing the dock, or other tiles on the way to an open preview, opens nothing.
         let delay: Duration = isOpen ? .milliseconds(250) : .milliseconds(450)
@@ -303,7 +307,7 @@ final class PreviewPopover {
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled, let self, self.hovered === tile,
                   NSEvent.pressedMouseButtons == 0, !self.isBlocked(tile) else { return }
-            await self.open(item, at: tile)
+            if showsAgenda { await self.openAgenda(at: tile) } else { await self.open(item, at: tile) }
         }
     }
 
@@ -311,6 +315,16 @@ final class PreviewPopover {
         guard hovered === tile else { return }
         hovered = nil
         openTask?.cancel()
+    }
+
+    private func openAgenda(at tile: NSView) async {
+        let agenda = await readAgenda()
+        guard !Task.isCancelled, let window = tile.window, window.isVisible, hovered === tile else { return }
+        hide()
+        present(AgendaCard(agenda: agenda) { [weak self] in
+            self?.close()
+            CalendarAccess.request()
+        }, at: tile, in: window)
     }
 
     private func open(_ item: DockItem, at tile: NSView) async {
@@ -334,17 +348,23 @@ final class PreviewPopover {
             self?.close()
             PreviewAccess.requestAccessibility()
         })
+        model = next
+        let host = present(contents, at: tile, in: window)
+        if PreviewAccess.canSeeWindows { keepFresh(next, host: host, scale: scale) }
+    }
+
+    @discardableResult
+    private func present<Contents: View>(_ contents: Contents, at tile: NSView, in window: NSWindow) -> NSView {
         let host = MenuHostingView(rootView: contents)
         let controller = NSViewController()
         controller.view = host
         popover.contentViewController = controller
         popover.contentSize = host.fittingSize
-        model = next
         anchor = tile
         show(from: tile, in: window)
         watchPointer()
         watchClicks()
-        if PreviewAccess.canSeeWindows { keepFresh(next, host: host, scale: scale) }
+        return host
     }
 
     /// Points at the tile on the dock. In an open folder it opens beyond the folder, so it covers no other tiles.
